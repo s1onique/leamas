@@ -126,6 +126,12 @@ func IsReady(l Ledger, it WorkItem, includeLiveGate bool) bool {
 	if it.Acceptance == AcceptanceDeferred {
 		return false
 	}
+	// A SUPERSEDED record is not executable: its obligation lives on the
+	// superseding item. The superseded record stays discoverable and keeps
+	// its history, but it never stands as a second obligation to work on.
+	if it.SupersededBy != "" {
+		return false
+	}
 	// An EXPLICIT source blocker is a load-bearing statement about the
 	// obligation: the source said the work is blocked. It prevents
 	// readiness even when every dependency resolves, and it stays visible
@@ -168,7 +174,13 @@ type LedgerStats struct {
 	Workstreams   []string       `json:"workstreams"`
 	Ready         int            `json:"ready"`
 	Blocked       int            `json:"blocked"`
-	Unfinished    int            `json:"unfinished"`
+	// Unfinished counts the OUTSTANDING obligations: a record whose
+	// acceptance is terminal carries no outstanding obligation.
+	Unfinished int `json:"unfinished"`
+	// Superseded counts the records whose obligation lives on a
+	// superseding record. They are conserved and discoverable, but they
+	// are not outstanding work.
+	Superseded int `json:"superseded"`
 }
 
 // Stats computes the deterministic ledger statistics.
@@ -201,6 +213,9 @@ func Stats(l Ledger) LedgerStats {
 		}
 		if !IsTerminalAcceptance(it.Acceptance) {
 			s.Unfinished++
+		}
+		if it.SupersededBy != "" {
+			s.Superseded++
 		}
 		if len(BlockersFor(l, it)) > 0 {
 			s.Blocked++

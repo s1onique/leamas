@@ -35,6 +35,12 @@ func runLedger(args []string) int {
 		return runLedgerClaim(args[1:])
 	case "link":
 		return runLedgerLink(args[1:])
+	case "unlink":
+		return runLedgerUnlink(args[1:])
+	case "defer":
+		return runLedgerDefer(args[1:])
+	case "supersede":
+		return runLedgerSupersede(args[1:])
 	case "evidence":
 		return runLedgerEvidence(args[1:])
 	case "checkpoint":
@@ -98,7 +104,11 @@ func printLedgerUsage(w io.Writer) {
 	fmt.Fprintln(w, "  update               Update a work item")
 	fmt.Fprintln(w, "  claim                Claim a work item")
 	fmt.Fprintln(w, "  link                 Link two work items")
+	fmt.Fprintln(w, "  unlink               Remove an erroneous relationship (conserved in history)")
+	fmt.Fprintln(w, "  defer                Explicitly defer work without granting acceptance")
+	fmt.Fprintln(w, "  supersede            Supersede a duplicate obligation, conserving its identity")
 	fmt.Fprintln(w, "  evidence add         Add an evidence reference")
+	fmt.Fprintln(w, "  evidence withdraw    Withdraw an incorrect evidence-to-criterion association")
 	fmt.Fprintln(w, "  checkpoint           Record a durable semantic checkpoint")
 	fmt.Fprintln(w, "  close                Record a terminal ACT verdict")
 	fmt.Fprintln(w, "  accept               Record an explicit engineering acceptance")

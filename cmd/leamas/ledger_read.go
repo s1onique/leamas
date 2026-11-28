@@ -135,6 +135,15 @@ func printWorkItem(l domain.Ledger, it domain.WorkItem) {
 	for _, d := range it.Dependencies {
 		fmt.Printf("depends_on(%s): %s\n", d.Kind, d.Ref)
 	}
+	for _, d := range it.WithdrawnRelations {
+		fmt.Printf("withdrawn_relation(%s): %s\n", d.Kind, d.Ref)
+	}
+	if it.SupersededBy != "" {
+		fmt.Printf("superseded_by: %s\n", it.SupersededBy)
+	}
+	if it.CorrectionActor != "" {
+		fmt.Printf("correction_actor: %s\n", it.CorrectionActor)
+	}
 	for _, e := range it.Evidence {
 		fmt.Printf("evidence(%s): %s\n", e.Quality, e.EvidenceID)
 	}

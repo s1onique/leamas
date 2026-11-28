@@ -27,6 +27,12 @@ func Board(l domain.Ledger) string {
 		for _, item := range epic.Items {
 			fmt.Fprintf(&b, "- `%s` [%s] %s — %s\n",
 				item.ScopedID, item.Kind, item.Title, item.Lifecycle)
+			if item.SupersededBy != "" {
+				// A superseded record is conserved and discoverable, but
+				// its obligation lives on the superseding record: the
+				// board distinguishes it from an active obligation.
+				fmt.Fprintf(&b, "  - superseded by %s\n", item.SupersededBy)
+			}
 			for _, blocker := range item.Blockers {
 				fmt.Fprintf(&b, "  - blocked: %s\n", blocker)
 			}
@@ -209,6 +215,7 @@ func StatsView(l domain.Ledger) string {
 	fmt.Fprintf(&b, "- act records: %d\n", stats.Acts)
 	fmt.Fprintf(&b, "- evidence references: %d\n", stats.Evidence)
 	fmt.Fprintf(&b, "- unfinished obligations: %d\n", stats.Unfinished)
+	fmt.Fprintf(&b, "- superseded work items: %d\n", stats.Superseded)
 	fmt.Fprintf(&b, "- ready work items: %d\n", stats.Ready)
 	fmt.Fprintf(&b, "- blocked work items: %d\n", stats.Blocked)
 	fmt.Fprintf(&b, "- workstreams: %d\n", len(stats.Workstreams))

@@ -50,8 +50,20 @@ const (
 	CodeInvalidDigest        = "invalid_digest"
 	CodeDuplicateEvidence    = "duplicate_evidence"
 	CodeSelfDependency       = "self_dependency"
-	CodeAmbiguousImport      = "ambiguous_import"
-	CodeUnresolvedReference  = "unresolved_reference"
+	// CodeSupersessionCycle is emitted when the supersession graph of the
+	// canonical state contains a cycle. A cycle would leave the obligation
+	// with no surviving carrier.
+	CodeSupersessionCycle = "supersession_cycle"
+	// CodeSupersessionNotConserved is emitted when a superseded record still
+	// carries an outstanding obligation. It must not stand as a second live
+	// obligation next to its carrier.
+	CodeSupersessionNotConserved = "supersession_not_conserved"
+	// CodeSupersessionCarrierInvalid is emitted when the surviving carrier
+	// of a superseded record can no longer carry the obligation: the
+	// obligation would have no live representative.
+	CodeSupersessionCarrierInvalid = "supersession_carrier_invalid"
+	CodeAmbiguousImport            = "ambiguous_import"
+	CodeUnresolvedReference        = "unresolved_reference"
 	// CodeAcceptanceAuthorityInvalid is an ADVISORY code. It reports that
 	// an accepted work item is no longer backed by admissible evidence,
 	// typically because the evidence artifact was invalidated after the
@@ -195,7 +207,78 @@ func validateItems(l Ledger, res *ValidationResult) {
 		}
 		validateSourceRefs(res, path+".source_refs", it.SourceRefs)
 		validateItemLinks(l, it, path, res)
+		validateSupersession(l, it, path, res)
 	}
+}
+
+// validateSupersession enforces the SUPERSESSION CONTRACT in the canonical
+// validator.
+//
+// The validator is the SINGLE authority of the canonical state, so the
+// supersession invariants are enforced here and not only in the operation
+// that establishes them:
+//
+//   - the superseding record must exist and must not be the record itself;
+//   - the supersession graph must be ACYCLIC: a cycle would leave the
+//     obligation with no surviving carrier;
+//   - a superseded record may not carry an outstanding obligation: it must
+//     not stand as a second live obligation next to its carrier.
+func validateSupersession(l Ledger, it WorkItem, path string, res *ValidationResult) {
+	if it.SupersededBy == "" {
+		return
+	}
+	spath := path + ".superseded_by"
+	if err := ValidateScopedItemID(it.SupersededBy); err != nil {
+		res.add(spath, CodeInvalidIdentity, err.Error())
+		return
+	}
+	if _, ok := l.ItemByScoped(it.SupersededBy); !ok {
+		res.add(spath, CodeUnknownReference,
+			fmt.Sprintf("unknown superseding work item reference %q", it.SupersededBy.String()))
+		return
+	}
+	if it.SupersededBy == it.Scoped() {
+		res.add(spath, CodeSelfDependency,
+			fmt.Sprintf("work item %q cannot supersede itself", it.Scoped().String()))
+		return
+	}
+	// A superseded record carries no outstanding obligation: it must never
+	// stand as a second live obligation next to its carrier.
+	if !IsTerminalAcceptance(it.Acceptance) {
+		res.add(spath, CodeSupersessionNotConserved,
+			fmt.Sprintf("superseded work item %q has outstanding acceptance state %q",
+				it.Scoped().String(), string(it.Acceptance)))
+	}
+	// The supersession graph must be acyclic.
+	if supersessionCycle(l, it.Scoped()) {
+		res.add(spath, CodeSupersessionCycle,
+			fmt.Sprintf("supersession cycle involving work item %q", it.Scoped().String()))
+		return
+	}
+	// The obligation of the superseded record must be CONSERVED by the
+	// surviving carrier. This is enforced here, at the canonical
+	// validation boundary, so that a LATER mutation of the carrier
+	// cannot silently drop the obligation.
+	validateSupersessionConservation(l, it, path, res)
+}
+
+// supersessionCycle reports whether the supersession chain that starts at
+// `start` returns to `start`.
+func supersessionCycle(l Ledger, start ScopedItemID) bool {
+	seen := map[ScopedItemID]bool{}
+	current := start
+	for i := 0; i <= len(l.Items); i++ {
+		if seen[current] {
+			return true
+		}
+		seen[current] = true
+		next, ok := l.ItemByScoped(current)
+		if !ok || next.SupersededBy == "" {
+			return false
+		}
+		current = next.SupersededBy
+	}
+	return true
 }
 
 // validateSourceRefs validates the byte-exact source references of a record.

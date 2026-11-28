@@ -4,16 +4,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/s1onique/leamas/internal/ledger/domain"
 	"github.com/s1onique/leamas/internal/ledger/service"
 	"github.com/s1onique/leamas/internal/ledger/store"
 )
-
-func splitLines(value string) []string { return strings.Split(value, "\n") }
-
-func trimSpace(value string) string { return strings.TrimSpace(value) }
 
 func runLedgerEvidence(args []string) int {
 	if len(args) < 1 {
@@ -27,10 +22,63 @@ func runLedgerEvidence(args []string) int {
 		return runLedgerEvidenceLookup(args[1:])
 	case "revalidate":
 		return runLedgerEvidenceRevalidate(args[1:])
+	case "withdraw":
+		return runLedgerEvidenceWithdraw(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown ledger evidence subcommand: %s\n", args[0])
 		return 1
 	}
+}
+
+// runLedgerEvidenceWithdraw withdraws an incorrect evidence-to-criterion
+// association.
+//
+// The historical evidence record is never deleted: the record keeps its
+// artifact identity and keeps the withdrawn criterion visible. Only the
+// effective association is withdrawn.
+func runLedgerEvidenceWithdraw(args []string) int {
+	fs := flag.NewFlagSet("evidence withdraw", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	root := fs.String("root", store.DefaultRoot, "ledger root directory")
+	id := fs.String("id", "", "evidence identity (required)")
+	item := fs.String("item", "", "work item the evidence is associated with (required)")
+	note := fs.String("note", "", "operator note")
+	actor := fs.String("actor", "", "acting authority (required)")
+	expectedRev := fs.Int("expect-revision", 0, "expected revision of the work item (required, positive)")
+	jsonOut := fs.Bool("json", false, "output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if *id == "" || *item == "" {
+		fmt.Fprintln(os.Stderr, "ERROR: evidence withdraw requires --id and --item")
+		return 1
+	}
+	if *actor == "" {
+		fmt.Fprintln(os.Stderr, "ERROR: evidence withdraw requires --actor")
+		return 1
+	}
+	if *expectedRev <= 0 {
+		fmt.Fprintln(os.Stderr, "ERROR: evidence withdraw requires a positive --expect-revision")
+		return 1
+	}
+	updated, err := ledgerService(*root).WithdrawEvidence("ledger-evidence-withdraw",
+		service.WithdrawEvidenceOptions{
+			ScopedID:    domain.ScopedItemID(*item),
+			EvidenceID:  domain.EvidenceID(*id),
+			ExpectedRev: *expectedRev,
+			Actor:       *actor,
+			Note:        *note,
+		})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		return 1
+	}
+	if *jsonOut {
+		emitJSON(map[string]any{"ok": true, "item": updated})
+		return 0
+	}
+	fmt.Printf("withdrew evidence %s from %s\n", *id, *item)
+	return 0
 }
 
 func runLedgerEvidenceAdd(args []string) int {
@@ -130,7 +178,7 @@ func runLedgerClose(args []string) int {
 	root := fs.String("root", store.DefaultRoot, "ledger root directory")
 	actID := fs.String("act", "", "ACT execution record identity (required)")
 	item := fs.String("item", "", "work item the ACT is bound to")
-	alsoItem := fs.String("also-item", "", "additional work item the ACT addresses (repeatable)")
+	alsoItem := repeatableStringFlag(fs, "also-item", "additional work item the ACT addresses (repeatable)")
 	title := fs.String("title", "", "ACT title")
 	verdict := fs.String("verdict", string(domain.ActVerdictClosed), "terminal ACT verdict")
 	note := fs.String("note", "", "operator note")
@@ -144,7 +192,7 @@ func runLedgerClose(args []string) int {
 		return 1
 	}
 	var itemIDs []domain.ScopedItemID
-	for _, extra := range stringList(*alsoItem) {
+	for _, extra := range alsoItem.List() {
 		itemIDs = append(itemIDs, domain.ScopedItemID(extra))
 	}
 	closed, err := ledgerService(*root).CloseAct("ledger-close", service.CloseActOptions{
@@ -173,7 +221,7 @@ func runLedgerArchive(args []string) int {
 	fs.SetOutput(os.Stderr)
 	root := fs.String("root", store.DefaultRoot, "ledger root directory")
 	id := fs.String("id", "", "work item identity (required)")
-	reopen := fs.String("reopen-condition", "", "reopen condition (repeatable)")
+	reopen := repeatableStringFlag(fs, "reopen-condition", "reopen condition (repeatable)")
 	transfer := fs.String("transfer-to", "", "work item that conserves the obligation of an unfinished record")
 	expectedRev := fs.Int("expect-revision", 0, "expected revision (optimistic concurrency)")
 	jsonOut := fs.Bool("json", false, "output JSON")
@@ -185,7 +233,7 @@ func runLedgerArchive(args []string) int {
 		return 1
 	}
 	var conditions []domain.ReopenCondition
-	for _, c := range stringList(*reopen) {
+	for _, c := range reopen.List() {
 		conditions = append(conditions, domain.ReopenCondition{Kind: c})
 	}
 	archived, err := ledgerService(*root).Archive("ledger-archive", service.ArchiveOptions{

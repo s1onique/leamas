@@ -178,6 +178,30 @@ type WorkItem struct {
 	// requires source binding must name the source revision it was made
 	// against, so a later source change is detectable.
 	AcceptanceSourceHead string `json:"acceptance_source_head,omitempty"`
+
+	// SupersededBy names the work item that supersedes this record.
+	//
+	// It is the EXPLICIT record of a superseded duplicate obligation: the
+	// identity of the superseded record is conserved, and the obligation
+	// itself lives on the superseding item. A superseded record never
+	// acquires a second obligation of its own.
+	SupersededBy ScopedItemID `json:"superseded_by,omitempty"`
+
+	// WithdrawnRelations conserves the relationship edges that were
+	// corrected away from this record.
+	//
+	// A removed edge is never silently dropped: its kind, target, note and
+	// source references stay visible here, so the historical relationship
+	// survives the correction.
+	WithdrawnRelations []Dependency `json:"withdrawn_relations,omitempty"`
+
+	// CorrectionActor is the explicit authority that performed the last
+	// correction of this record.
+	CorrectionActor string `json:"correction_actor,omitempty"`
+
+	// CorrectionNote records the operator justification of the last
+	// correction of this record.
+	CorrectionNote string `json:"correction_note,omitempty"`
 }
 
 // Scoped returns the scoped identity of the work item.
@@ -290,6 +314,15 @@ type EvidenceRefRecord struct {
 
 	// VerifiedAt is the verification timestamp. It is never authority.
 	VerifiedAt string `json:"verified_at,omitempty"`
+
+	// WithdrawnCriterion conserves the criterion association this record
+	// carried before it was withdrawn.
+	//
+	// The withdrawal of an incorrect association never deletes the evidence
+	// record and never erases the historical association: the withdrawn
+	// criterion stays visible here, and the effective Criterion field is
+	// cleared so the record can no longer support any criterion.
+	WithdrawnCriterion string `json:"withdrawn_criterion,omitempty"`
 }
 
 // Decision is a durable recorded decision.

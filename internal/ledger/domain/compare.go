@@ -29,6 +29,9 @@ func SameWorkItemContent(a, b WorkItem) bool {
 		a.Workstream != b.Workstream ||
 		a.SourceFingerprint != b.SourceFingerprint ||
 		a.SourceCurrentACT != b.SourceCurrentACT ||
+		a.SupersededBy != b.SupersededBy ||
+		a.CorrectionActor != b.CorrectionActor ||
+		a.CorrectionNote != b.CorrectionNote ||
 		a.EpicID != b.EpicID || a.ItemID != b.ItemID {
 		return false
 	}
@@ -76,6 +79,14 @@ func SameWorkItemContent(a, b WorkItem) bool {
 	}
 	for i := range a.Reopen {
 		if a.Reopen[i] != b.Reopen[i] {
+			return false
+		}
+	}
+	if len(a.WithdrawnRelations) != len(b.WithdrawnRelations) {
+		return false
+	}
+	for i := range a.WithdrawnRelations {
+		if !SameDependencyContent(a.WithdrawnRelations[i], b.WithdrawnRelations[i]) {
 			return false
 		}
 	}
@@ -128,7 +139,8 @@ func SameEvidenceContent(a, b EvidenceRefRecord) bool {
 		a.ItemID != b.ItemID || a.Quality != b.Quality || a.Archived != b.Archived ||
 		a.Class != b.Class || a.Criterion != b.Criterion ||
 		a.ByteSize != b.ByteSize || a.SourceHead != b.SourceHead ||
-		a.Verified != b.Verified || a.VerifiedAt != b.VerifiedAt {
+		a.Verified != b.Verified || a.VerifiedAt != b.VerifiedAt ||
+		a.WithdrawnCriterion != b.WithdrawnCriterion {
 		return false
 	}
 	if (a.Provenance == nil) != (b.Provenance == nil) {

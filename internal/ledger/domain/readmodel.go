@@ -44,6 +44,13 @@ type BoardItem struct {
 	// acceptance state of an unknown source status is DEFERRED, and the
 	// source lifecycle is what says the deferral was not a decision.
 	SourceLifecycle string `json:"source_lifecycle,omitempty"`
+	// SupersededBy names the record that carries the obligation of this
+	// record.
+	//
+	// It is the projection distinction between a CONSERVED duplicate and
+	// an active engineering obligation: a superseded record stays
+	// discoverable, but it is not outstanding work.
+	SupersededBy ScopedItemID `json:"superseded_by,omitempty"`
 }
 
 // BoardStats counts the lifecycle distribution of a scope.
@@ -115,6 +122,7 @@ func BuildBoard(l Ledger) Board {
 				// source status distinguishable from an intentional
 				// deferral in the operational projection.
 				SourceLifecycle: it.SourceLifecycle,
+				SupersededBy:    it.SupersededBy,
 			})
 		}
 		section.Stats = statsFor(items)

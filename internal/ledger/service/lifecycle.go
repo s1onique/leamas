@@ -159,6 +159,14 @@ func (s *Service) Accept(txID string, opts AcceptOptions) (domain.WorkItem, erro
 			return fmt.Errorf("%w: an explicit acceptance requires the accepting actor",
 				ErrAcceptanceRejected)
 		}
+		// A SUPERSEDED record is never accepted: its obligation lives on
+		// the superseding item. An acceptance would make the duplicate a
+		// second authoritative obligation and could satisfy a downstream
+		// prerequisite twice.
+		if item.SupersededBy != "" {
+			return fmt.Errorf("%w: %s is superseded by %s and is not acceptable",
+				ErrSupersessionRejected, item.Scoped().String(), item.SupersededBy.String())
+		}
 		authority := domain.EvaluateAcceptance(l, item)
 		if !authority.Admissible {
 			return fmt.Errorf("%w: %s: %s",

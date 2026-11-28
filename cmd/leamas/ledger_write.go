@@ -21,8 +21,8 @@ func runLedgerCreate(args []string) int {
 	kind := fs.String("kind", string(domain.ItemKindTask), "work item kind")
 	priority := fs.String("priority", string(domain.PriorityP2), "work item priority")
 	owner := fs.String("owner", "", "work item owner")
-	criteria := fs.String("criterion", "", "acceptance criterion (repeatable)")
-	exitCriteria := fs.String("exit-criterion", "", "exit criterion (repeatable)")
+	criteria := repeatableStringFlag(fs, "criterion", "acceptance criterion (repeatable)")
+	exitCriteria := repeatableStringFlag(fs, "exit-criterion", "exit criterion (repeatable)")
 	live := fs.Bool("requires-live-gate", false, "acceptance requires a live qualification gate")
 	jsonOut := fs.Bool("json", false, "output JSON")
 	if err := fs.Parse(args); err != nil {
@@ -41,8 +41,8 @@ func runLedgerCreate(args []string) int {
 		Kind:         domain.ItemKind(*kind),
 		Priority:     domain.Priority(*priority),
 		Owner:        *owner,
-		Criteria:     stringList(*criteria),
-		ExitCriteria: stringList(*exitCriteria),
+		Criteria:     criteria.List(),
+		ExitCriteria: exitCriteria.List(),
 		RequiresLive: *live,
 	})
 	if err != nil {
@@ -71,8 +71,8 @@ func runLedgerUpdate(args []string) int {
 	priority := fs.String("priority", "", "new priority")
 	quality := fs.String("evidence-quality", "", "new evidence quality")
 	owner := fs.String("owner", "", "new owner")
-	criteria := fs.String("criterion", "", "acceptance criterion (repeatable)")
-	exitCriteria := fs.String("exit-criterion", "", "exit criterion (repeatable)")
+	criteria := repeatableStringFlag(fs, "criterion", "acceptance criterion (repeatable)")
+	exitCriteria := repeatableStringFlag(fs, "exit-criterion", "exit criterion (repeatable)")
 	live := fs.Bool("requires-live-gate", false, "acceptance requires a live qualification gate")
 	jsonOut := fs.Bool("json", false, "output JSON")
 	if err := fs.Parse(args); err != nil {
@@ -115,11 +115,11 @@ func runLedgerUpdate(args []string) int {
 	if *owner != "" {
 		opts.Owner = owner
 	}
-	if *criteria != "" {
-		opts.Criteria = stringList(*criteria)
+	if criteria.Provided() && len(criteria.List()) > 0 {
+		opts.Criteria = criteria.List()
 	}
-	if *exitCriteria != "" {
-		opts.ExitCriteria = stringList(*exitCriteria)
+	if exitCriteria.Provided() && len(exitCriteria.List()) > 0 {
+		opts.ExitCriteria = exitCriteria.List()
 	}
 	if *live {
 		opts.RequiresLive = live
@@ -222,19 +222,4 @@ func runLedgerLink(args []string) int {
 	}
 	fmt.Printf("linked %s -> %s (%s)\n", *from, *to, *kind)
 	return 0
-}
-
-// stringList splits a repeatable flag value into a trimmed list.
-func stringList(value string) []string {
-	if value == "" {
-		return nil
-	}
-	var out []string
-	for _, part := range splitLines(value) {
-		trimmed := trimSpace(part)
-		if trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
 }

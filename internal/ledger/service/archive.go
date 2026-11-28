@@ -169,6 +169,13 @@ func (s *Service) Reopen(txID string, opts ReopenOptions) (domain.WorkItem, erro
 			return fmt.Errorf("%w: %s is archived; use restore to bring it back",
 				ErrAlreadyExists, opts.ScopedID.String())
 		}
+		// A SUPERSEDED record is never reopened: its obligation lives on
+		// the superseding item. A reopen would make the duplicate a second
+		// live obligation again.
+		if item.SupersededBy != "" {
+			return fmt.Errorf("%w: %s is superseded by %s and is not reopenable",
+				ErrSupersessionRejected, item.Scoped().String(), item.SupersededBy.String())
+		}
 		if err := checkRevision(opts.ExpectedRev, item.Revision); err != nil {
 			return err
 		}

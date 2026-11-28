@@ -61,6 +61,107 @@ leamas ledger claim --id <EPIC-ID>/<ITEM-ID> --owner <owner>
 Always pass `--expect-revision` when you update a record you loaded
 earlier. A stale revision is rejected rather than silently overwritten.
 
+## How to Declare Multiple Acceptance Criteria
+
+The `--criterion` flag is **repeatable**. Repeat it once per criterion:
+
+```bash
+leamas ledger create --epic <EPIC-ID> --item <ITEM-ID> --title "<title>" \
+  --criterion "first mandatory condition" \
+  --criterion "second mandatory condition" \
+  --criterion "third mandatory condition"
+```
+
+Every occurrence is kept. The newline-separated form stays supported as
+well: a single occurrence may carry newline-separated values, and every
+non-empty line becomes one criterion.
+
+```bash
+leamas ledger create --epic <EPIC-ID> --item <ITEM-ID> --title "<title>" \
+  --criterion "first mandatory condition
+second mandatory condition"
+```
+
+The same applies to `--exit-criterion`, `--also-item` and
+`--reopen-condition`: every occurrence is kept.
+
+Update the criteria of an existing item through the revision-guarded
+mutation:
+
+```bash
+leamas ledger update --id <EPIC-ID>/<ITEM-ID> --expect-revision <revision> \
+  --criterion "first mandatory condition" \
+  --criterion "second mandatory condition"
+```
+
+Every declared criterion must be covered by admissible evidence before the
+item can be accepted. A missing criterion evidence therefore PREVENTS the
+acceptance.
+
+## How to Correct an Erroneous Record
+
+The ledger has bounded, revision-guarded correction operations. Every one
+of them requires `--actor` (the explicit acting authority) and a positive
+`--expect-revision`. None of them deletes a historical record, and none of
+them creates a compensating obligation.
+
+Correct an erroneous relationship direction:
+
+```bash
+leamas ledger unlink --from <EPIC-ID>/<ITEM-ID> --to <EPIC-ID>/<ITEM-ID> \
+  --kind blocks --actor <actor> --expect-revision <revision>
+```
+
+The removed edge is conserved in the withdrawn-relations history of the
+record. Establish the corrected direction with an explicit `link`.
+
+Withdraw an incorrect evidence-to-criterion association:
+
+```bash
+leamas ledger evidence withdraw --id <EVIDENCE-ID> \
+  --item <EPIC-ID>/<ITEM-ID> --actor <actor> --expect-revision <revision>
+```
+
+The historical evidence record survives with its artifact identity and
+keeps the withdrawn criterion visible. Only the effective association is
+withdrawn, so the evidence can no longer support any criterion.
+
+Explicitly defer work WITHOUT granting acceptance:
+
+```bash
+leamas ledger defer --id <EPIC-ID>/<ITEM-ID> --actor <actor> \
+  --expect-revision <revision>
+```
+
+The acceptance state becomes `deferred`. It is not a terminal acceptance:
+the deferred work keeps its outstanding obligation and never satisfies a
+downstream prerequisite. A deferral is reversible with `reopen`.
+
+Supersede an erroneous duplicate obligation while conserving its historical
+identity:
+
+```bash
+leamas ledger supersede --id <EPIC-ID>/<ITEM-ID> --by <EPIC-ID>/<ITEM-ID> \
+  --actor <actor> --expect-revision <revision>
+```
+
+The superseded record keeps its identity, its history and its evidence
+references. The obligation lives on the superseding item: the duplicate
+never stands as a second lifecycle-bearing obligation.
+
+The supersession is a BOUNDED contract. It is refused unless it leaves
+EXACTLY ONE outstanding representative:
+
+- a record may not supersede itself;
+- a supersession cycle is refused (directly or through a chain);
+- an already superseded record may not become the carrier;
+- an existing supersession is never re-pointed at another carrier;
+- a withdrawn or rejected record may not become the carrier;
+- the carrier must declare the criteria of the superseded record.
+
+A refused supersession changes nothing. Reconcile the incompatible criteria
+or the incoming prerequisite references explicitly, then supersede.
+
 ## How to Link Evidence
 
 Bind a repository-owned evidence reference to a work item:

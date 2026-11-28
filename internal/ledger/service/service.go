@@ -47,6 +47,21 @@ var (
 	// identity could not be verified against the repository. A missing,
 	// incorrect or unavailable artifact never acquires verified integrity.
 	ErrEvidenceVerificationFailed = errors.New("evidence artifact verification failed")
+
+	// ErrCorrectionAuthorityRequired is returned when a correction is
+	// attempted without an explicit acting authority. The ledger never
+	// corrects an engineering record on its own authority.
+	ErrCorrectionAuthorityRequired = errors.New("correction requires an explicit authority")
+
+	// ErrSupersessionRejected is returned when a supersession would not
+	// conserve the obligation.
+	//
+	// A supersession must leave EXACTLY ONE outstanding representative of
+	// the obligation. A supersession that would create a cycle, that would
+	// re-point an existing supersession, that would use an already
+	// superseded or withdrawn record as the carrier, or that would drop
+	// criteria the carrier does not conserve, is rejected.
+	ErrSupersessionRejected = errors.New("supersession rejected")
 )
 
 // Service performs ledger operations against a store.
@@ -261,6 +276,14 @@ func (s *Service) UpdateItem(txID string, opts UpdateItemOptions) (domain.WorkIt
 				ErrOwnershipTransferRequired, opts.ScopedID.String(), it.Owner)
 		}
 		before := it
+
+		// A SUPERSEDED record is never mutated into a live obligation
+		// again: its obligation lives on the superseding item. The
+		// generic update may therefore never change its acceptance state
+		// or the obligations the carrier conserves.
+		if err := checkSupersededRecordNotRewritten(it, opts); err != nil {
+			return err
+		}
 
 		if opts.Title != nil {
 			it.Title = *opts.Title

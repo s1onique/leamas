@@ -77,9 +77,40 @@ func (s Store) Exists() bool {
 }
 
 // Init creates the empty ledger.
+//
+// The initialization is a GUARDED operation:
+//
+//   - it refuses a destination that already holds a ledger;
+//   - it refuses a destination that holds canonical records without a
+//     meta.json: such a ledger is INCOMPLETE, not empty, and re-initializing
+//     it would hide the incomplete state behind a fresh metadata record;
+//   - it refuses a destination with pending transaction or recovery state:
+//     the interrupted publication must be recovered first;
+//   - it runs under the EXCLUSIVE lock, so a concurrent initialization can
+//     never replace the records a concurrent writer published.
+//
+// An initialization NEVER removes or rewrites an existing canonical record.
 func (s Store) Init() error {
+	lock, err := AcquireWrite(s.Root)
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
+
 	if s.Exists() {
 		return fmt.Errorf("%w: %s", ErrLedgerExists, s.Root)
+	}
+	if pending, err := s.PendingJournal(); err != nil {
+		return err
+	} else if pending {
+		return fmt.Errorf("%w: %s has an interrupted transaction; run recovery before initializing the ledger",
+			ErrTransactionOpen, s.Root)
+	}
+	if populated, err := s.hasExistingState(); err != nil {
+		return err
+	} else if populated {
+		return fmt.Errorf("%w: %s is not an empty destination; it holds existing ledger state",
+			ErrLedgerExists, s.Root)
 	}
 	for _, dir := range s.recordDirs() {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -95,6 +126,35 @@ func (s Store) Init() error {
 		return err
 	}
 	return nil
+}
+
+// hasExistingState reports whether the ledger root already holds any state.
+//
+// It is the emptiness guard of the initialization. It is deliberately
+// CONSERVATIVE: ANY existing content under the ledger root other than the
+// lock file makes the destination non-empty. A populated ledger therefore
+// never becomes an empty ledger through an initialization, no matter which
+// record layout it uses.
+func (s Store) hasExistingState() (bool, error) {
+	entries, err := os.ReadDir(s.Root)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	for _, entry := range entries {
+		if entry.Name() == LockFileName {
+			continue
+		}
+		if entry.Name() == JournalDir {
+			// A journal directory without a journal is still state: the
+			// destination is not empty.
+			return true, nil
+		}
+		return true, nil
+	}
+	return false, nil
 }
 
 func (s Store) recordDirs() []string {
