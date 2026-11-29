@@ -14,9 +14,10 @@ ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01
 `9a8e594b1b78b5d8c12fb46db8d388af046b8277`
 (`fix(digest): route CLI budget witnesses through the bounded execution gateway`)
 
-(The report commit advances HEAD by one commit, so an embedded head value
-would be stale by construction. The head above is the head of the
-implementation under report.)
+(The report commits advance HEAD, so an embedded head value would be
+stale by construction. The head above is the head of the IMPLEMENTATION
+under report; the close-report commits follow it.)
+
 
 ## WORKTREE_STATUS
 
@@ -197,16 +198,19 @@ CGO_ENABLED=0 go build -trimpath -o bin/leamas ./cmd/leamas
 
 FAIL (PRE-EXISTING BASELINE — NOT ATTRIBUTABLE TO THIS ACT).
 
-`CGO_ENABLED=0 make gate-fast` was run on the clean qualification tree
-and FAILED. The failing lanes are identical to the failing lanes at the
-ENTRY HEAD, which was verified by running the same gate in a detached
-worktree at `6af59a5`:
+`CGO_ENABLED=0 make gate-fast` was run on the CLEAN qualification tree
+(the qualification head, the tree clean) and FAILED. The failing lanes are
+the same lanes that fail at the ENTRY HEAD, which was verified by running
+the identical gate in a detached worktree at `6af59a5`
+(`ENTRY_GATE_EXIT=2`, `*** GATE FAILED ***`).
 
 | Failing lane | Pre-existing at entry HEAD | Relation to this ACT |
 |---|---|---|
-| `gofmt` | YES: 14 files outside this ACT's scope are not gofmt-clean (`cmd/leamas/factory_close_execute.go`, 8 files under `internal/factory/closure/`, `internal/factory/execgate/verifier.go`, 3 files under `internal/gatesummary/`) | none of these files is touched by this ACT; every file this ACT touches IS gofmt-clean |
-| `go test -short ./...` (`internal/factory/closure`) | YES: the closure plan-contract semantics witnesses fail (`TestInvalidPlanMatrix_*`, `TestValidatePlanReportsMissingExecutionModeDistinctly`, `TestEnvironmentSemanticDeterminism`, `TestDifferentialWorkingDirectoryMatrix`, `TestContractAllMissingPolicyFieldsNamed`, `TestSourceStructureNoLongLines`, ...) | unrelated to the digest; reproduced at the entry HEAD with this ACT's changes stashed |
-| `go test -short ./...` (`internal/execution`) | YES: `TestAdversarialCallerCancellation`, `TestValidateRetainedPipeTopology` | macOS-specific; reproduced at the entry HEAD with this ACT's changes stashed |
+| `gofmt` | YES: 14 files outside this ACT's scope are not gofmt-clean (`cmd/leamas/factory_close_execute.go`, 8 files under `internal/factory/closure/`, `internal/factory/execgate/verifier.go`, 3 files under `internal/gatesummary/`); verified with `git show 6af59a5:<file> | gofmt -l` | none of these files is touched by this ACT; every file this ACT touches IS gofmt-clean (0 findings) |
+| `go test -short` (`internal/factory/closure`) | YES: the closure plan-contract semantics witnesses fail (`TestInvalidPlanMatrix_*`, `TestValidatePlanReportsMissingExecutionModeDistinctly`, `TestEnvironmentSemanticDeterminism`, `TestDifferentialWorkingDirectoryMatrix`, `TestContractAllMissingPolicyFieldsNamed`, `TestSourceStructureNoLongLines`, ...) | unrelated to the digest; reproduced at the entry HEAD with this ACT's changes stashed |
+| `go test -short` (`internal/execution`) | YES: `TestAdversarialCallerCancellation`, `TestValidateRetainedPipeTopology` | macOS-specific; reproduced at the entry HEAD with this ACT's changes stashed |
+| `go test -short` (`cmd/leamas`) | YES: `TestBoundedSubprocessV2_TimeoutWithPartialBoundedOutput` and the four `TestClosureCLIV2*` binary-identity tests (`read binary identity: exit status 1`; the sandbox denies the module-cache stat write) | also fail at the entry HEAD; `go test ./cmd/leamas/...` PASSES in isolation on this tree |
+| `go test -short` (`internal/factory/closure/evidence`) | load-related flake under the fully parallel gate (`TestGateCollectorRealTimeoutReachesClassifier`) | passes in isolation: `go test ./internal/factory/closure/evidence/ -count=1` -> ok (5.209s) |
 | `language`, `tooling-boundaries` verifiers | YES: the local `.factory/modcache` module cache contains a shell script from a downloaded module, which the verifiers reject | environment artifact, not a tracked file |
 
 ACT-SCOPED verification, all PASS on the clean qualification tree:
@@ -216,6 +220,7 @@ go build ./...                                                    OK
 go vet ./...                                                      OK
 go test ./internal/factory/digest/... -count=1                   ok (99.159s)
 go test ./cmd/leamas/... -count=1                                 ok (54.787s)
+go test ./internal/factory/closure/evidence/ -count=1             ok (5.209s)
 leamas factory verify forbidden-patterns                         PASSED
 leamas factory verify long-test-policy                           PASSED
 leamas factory verify static-binary                              PASSED
