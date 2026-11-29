@@ -282,13 +282,20 @@ there, so they are environment artifacts, not consequences of this ACT.
 ## BINARY_SHA256
 
 ```text
-e718e03c8708bc5d49473c3444de27dce88bb5fffcb1ff44909d0a7e5b4daf7a  bin/leamas
+f34841cddbcf65d62efc09ea2f06f39be948ad034312b84a345b25fe0cbcad84  leamas
 ```
 
-The binary is built with the canonical build path from the FINAL HEAD
-(`71dd601`). The digest is recorded for that exact build: the binary embeds
-the VCS revision, so a rebuild at a different commit yields a DIFFERENT
-digest even though the digest BEHAVIOUR is unchanged.
+The binary is built with the canonical build path from the TESTED SUBJECT
+TREE (`ceaa8ac`):
+
+```text
+CGO_ENABLED=0 go build -trimpath -o leamas ./cmd/leamas
+```
+
+The digest is recorded for that EXACT build. The binary embeds a build
+timestamp, so a rebuild yields a DIFFERENT digest even though the digest
+BEHAVIOUR is unchanged; the digest below therefore identifies the binary
+that was exercised, not a reproducible build property.
 
 ## INSTALLATION_STATUS
 
