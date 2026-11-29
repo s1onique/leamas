@@ -538,4 +538,3 @@ TERMINAL_DISPOSITION             DIGEST_SOURCE_READY_BASELINE_GATE_BLOCKED
 `make factorize`, `make gate-dupcode` and `make gate` were NOT RUN:
 the current ACT does not authorize those exact commands. They are
 reported as NOT RUN, never as PASS.
-
