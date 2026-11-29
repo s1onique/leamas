@@ -102,18 +102,35 @@ func (r AcquisitionResult) Failed() bool {
 // failure) can be exercised WITHOUT relying on permission bits, which
 // are unreliable under a privileged execution environment.
 type AcquisitionIO struct {
-	Stat    func(path string) (os.FileInfo, error)
-	Open    func(path string) (*os.File, error)
-	ReadAll func(path string) ([]byte, error)
+	Stat func(path string) (os.FileInfo, error)
+	Open func(path string) (*os.File, error)
+
+	// ReadAll reads the WHOLE content of the OPENED DESCRIPTOR.
+	//
+	// CORRECTION-01 (W5): the read seam takes the descriptor, not a
+	// pathname, so no implementation can silently re-open the
+	// pathname and acquire a DIFFERENT filesystem object.
+	ReadAll func(f *os.File) ([]byte, error)
 }
 
 // defaultAcquisitionIO returns the production filesystem primitives.
 func defaultAcquisitionIO() AcquisitionIO {
 	return AcquisitionIO{
-		Stat:    os.Stat,
-		Open:    os.Open,
-		ReadAll: os.ReadFile,
+		Stat: os.Stat,
+		// The open is NONBLOCKING so a FIFO (or any other special
+		// object) cannot hang the acquisition. The descriptor is
+		// inspected and a non-regular object is refused explicitly.
+		Open:    openAcquisitionDescriptor,
+		ReadAll: readAllDescriptor,
 	}
+}
+
+// readAllDescriptor reads the whole content of an opened descriptor.
+func readAllDescriptor(f *os.File) ([]byte, error) {
+	if f == nil {
+		return nil, errors.New("nil descriptor")
+	}
+	return io.ReadAll(f)
 }
 
 // acquisitionIO is the injection seam of the acquisition authority.
@@ -163,8 +180,12 @@ func AcquireFileEvidenceWith(path string, ops AcquisitionIO) AcquisitionResult {
 			Detail:      "path is a directory, not a file",
 		}
 	}
-	// Binary detection needs the head bytes. A failed open is an
-	// UNAVAILABLE disposition, not a silent "text" result.
+	// CORRECTION-01 (W5): the descriptor is opened ONCE and is the
+	// acquisition authority for BOTH the classification and the
+	// content. The predecessor closed this descriptor and re-opened
+	// the PATHNAME to acquire the content, so a path replacement
+	// between the two steps could publish a DIFFERENT object's bytes
+	// under the original classification.
 	file, err := ops.Open(path)
 	if err != nil {
 		return AcquisitionResult{
@@ -172,29 +193,49 @@ func AcquireFileEvidenceWith(path string, ops AcquisitionIO) AcquisitionResult {
 			Detail:      fmt.Sprintf("file could not be opened: %v", err),
 		}
 	}
-	head := make([]byte, 8192)
-	n, readErr := file.Read(head)
-	_ = file.Close()
-	if readErr != nil && !errors.Is(readErr, io.EOF) {
+	defer func() { _ = file.Close() }()
+
+	opened, openedErr := file.Stat()
+	if openedErr != nil {
 		return AcquisitionResult{
 			Disposition: AcquisitionReadFailed,
-			Detail:      fmt.Sprintf("file could not be read: %v", readErr),
+			Detail: fmt.Sprintf("opened file could not be inspected: %v",
+				openedErr),
 		}
 	}
-	head = head[:n]
-	for _, b := range head {
-		if b == 0 {
-			return AcquisitionResult{
-				Disposition: AcquisitionBinaryIdentified,
-				Detail:      "binary content identified (NUL byte in head)",
-			}
+	// An unsupported non-regular filesystem object is refused
+	// EXPLICITLY. It is never classified as ordinary text.
+	if !opened.Mode().IsRegular() {
+		return AcquisitionResult{
+			Disposition: AcquisitionFileUnavailable,
+			Detail: fmt.Sprintf(
+				"unsupported non-regular filesystem object: mode=%v",
+				opened.Mode()),
 		}
 	}
-	content, err := ops.ReadAll(path)
+	// The opened object must still be the object the path described.
+	// A substitution is refused instead of being published under the
+	// original classification.
+	if !os.SameFile(info, opened) {
+		return AcquisitionResult{
+			Disposition: AcquisitionFileUnavailable,
+			Detail: "the file was replaced between classification " +
+				"and acquisition",
+		}
+	}
+	content, err := ops.ReadAll(file)
 	if err != nil {
 		return AcquisitionResult{
 			Disposition: AcquisitionReadFailed,
 			Detail:      fmt.Sprintf("file could not be read: %v", err),
+		}
+	}
+	// The SAME acquired bytes decide the binary classification and
+	// are the published content.
+	if isBinaryBytes(content) {
+		return AcquisitionResult{
+			Disposition: AcquisitionBinaryIdentified,
+			Detail:      "binary content identified (NUL byte in head)",
 		}
 	}
 	text := string(content)

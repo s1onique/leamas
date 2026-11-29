@@ -12,6 +12,7 @@ package digest
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,8 +59,10 @@ func TestW2_UntrackedFileDisappearsBetweenEnumerationAndAcquisition(t *testing.T
 			}
 			return os.Stat(path)
 		},
-		Open:    os.Open,
-		ReadAll: os.ReadFile,
+		Open: os.Open,
+		ReadAll: func(f *os.File) ([]byte, error) {
+			return io.ReadAll(f)
+		},
 	})
 	defer restore()
 
@@ -91,11 +94,11 @@ func TestW2_UntrackedReadFailureIsUnavailable(t *testing.T) {
 	restore := setAcquisitionIO(AcquisitionIO{
 		Stat: os.Stat,
 		Open: os.Open,
-		ReadAll: func(path string) ([]byte, error) {
-			if strings.HasSuffix(path, "unreadable.txt") {
+		ReadAll: func(f *os.File) ([]byte, error) {
+			if strings.HasSuffix(f.Name(), "unreadable.txt") {
 				return nil, errors.New("injected: read failure")
 			}
-			return os.ReadFile(path)
+			return io.ReadAll(f)
 		},
 	})
 	defer restore()
@@ -221,8 +224,10 @@ func TestW2_AcquisitionFailureNeverPublishesLegacyDiagnostics(t *testing.T) {
 			}
 			return os.Stat(path)
 		},
-		Open:    os.Open,
-		ReadAll: os.ReadFile,
+		Open: os.Open,
+		ReadAll: func(f *os.File) ([]byte, error) {
+			return io.ReadAll(f)
+		},
 	})
 	defer restore()
 

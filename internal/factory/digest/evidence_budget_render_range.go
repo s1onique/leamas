@@ -106,6 +106,10 @@ func renderRangeFileEvidenceBoundedWithRunner(
 
 	ledger := newOmissionLedger()
 	for _, f := range files {
+		// CORRECTION-01 (W4): the DISCOVERED identity is recorded
+		// before its terminal disposition is decided, so the
+		// accounting relationship is exact.
+		ledger.recordDiscovered(f.Path)
 		w.beginFile()
 
 		fullPath := filepath.Join(repoRoot, f.Path)
@@ -158,6 +162,11 @@ func renderRangeFileEvidenceBoundedWithRunner(
 		// authority, so it is refused and reported as unavailable.
 		if !spec.HasComparison() {
 			renderRangeEndpointUnavailableDisposition(w, f)
+			// CORRECTION-01 (W4): the unavailable disposition MUST
+			// be recorded in the omission ledger. The predecessor
+			// bypassed the ledger on this terminal branch, so the
+			// file identity was discovered but never accounted for.
+			ledger.recordUnavailable(f.Path)
 			continue
 		}
 

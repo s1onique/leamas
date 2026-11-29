@@ -84,6 +84,11 @@ func openRoot(repoRoot string) (*os.Root, error) {
 // is reported via a top-level "truncated: true" line.
 func RenderEvidenceOverlay(overlay EvidenceOverlay) string {
 	var sb strings.Builder
+	// renderOmissions collects the omissions discovered during the
+	// ACTUAL ACQUISITION (a resource refusal, a vanished object). They
+	// are rendered together with the collect-time omissions, so no
+	// refusal is ever a silent drop.
+	var renderOmissions []EvidenceOmission
 	sb.WriteString("## EVIDENCE_OVERLAY (experimental)\n")
 	if len(overlay.Roots) == 0 {
 		sb.WriteString("(no evidence roots requested)\n")
@@ -114,12 +119,39 @@ func RenderEvidenceOverlay(overlay EvidenceOverlay) string {
 			sb.WriteString(fmt.Sprintf("\nfiles: (render_unavailable: %s)\n", rootErr.Error()))
 		} else {
 			sb.WriteString("\nfiles:\n")
+			// CORRECTION-01 (W6): the aggregate acquisition allowance
+			// is conserved ACROSS the files actually acquired, not
+			// merely across the sizes observed at collect time. A
+			// file that grew after collection consumes the remaining
+			// allowance of the files acquired after it.
+			remaining := MaxEvidenceAggregateBytes - overlay.Aggregated
+			if remaining < 0 {
+				remaining = 0
+			}
 			for _, f := range overlay.Files {
 				sb.WriteString(fmt.Sprintf("### %s  size=%d\n", PathEscape(f.Path), f.Size))
-				content, isBinary, readErr := previewEvidenceFile(root, f.Path, f.Identity)
+				limit := MaxEvidencePerFileBytes
+				aggregateLimited := false
+				if remaining < limit {
+					limit = remaining
+					aggregateLimited = true
+				}
+				content, isBinary, readErr := previewEvidenceFile(
+					root, f.Path, f.Identity, limit)
 				switch {
 				case readErr != nil:
 					sb.WriteString(fmt.Sprintf("(read_failed: %s)\n", readErr.Error()))
+					// A resource refusal is recorded as an omission
+					// with a STABLE reason code, so it is never a
+					// silent drop and never a truncated body.
+					reason := overlayOmissionReason(readErr)
+					if aggregateLimited {
+						reason = OmitAggregateLimit
+					}
+					renderOmissions = append(renderOmissions, EvidenceOmission{
+						Path:   f.Path,
+						Reason: reason,
+					})
 				case isBinary:
 					sb.WriteString("(binary file)\n")
 				case content != "":
@@ -127,14 +159,20 @@ func RenderEvidenceOverlay(overlay EvidenceOverlay) string {
 					if !strings.HasSuffix(content, "\n") {
 						sb.WriteString("\n")
 					}
+					remaining -= int64(len(content))
+					if remaining < 0 {
+						remaining = 0
+					}
 				}
 			}
 			_ = root.Close()
 		}
 	}
-	if len(overlay.Omitted) > 0 {
+	allOmissions := append(append([]EvidenceOmission{},
+		overlay.Omitted...), renderOmissions...)
+	if len(allOmissions) > 0 {
 		sb.WriteString("\nomissions:\n")
-		for _, om := range overlay.Omitted {
+		for _, om := range allOmissions {
 			sb.WriteString(fmt.Sprintf("  - path: %s\n    reason: %s\n",
 				PathEscape(om.Path), om.Reason))
 		}
@@ -174,7 +212,22 @@ func RenderEvidenceOverlay(overlay EvidenceOverlay) string {
 // deferred (IN_PLACE_CONTENT_MUTATION_ATOMICITY=DEFERRED); this
 // mechanism guarantees pathname / object substitution cannot
 // silently redirect the read, not byte-level atomicity.
-func previewEvidenceFile(root *os.Root, relPath string, collected os.FileInfo) (string, bool, error) {
+// CORRECTION-01 (W6): the acquisition is BOUNDED and OVERFLOW-DETECTING.
+//
+// `limit` is the number of bytes the caller is still willing to
+// acquire for this file. The read stops at `limit+1` bytes: if the
+// object carries MORE than `limit` bytes, the acquisition is REFUSED
+// with an explicit resource-limit error. A truncated body is NEVER
+// published, and the refusal is never confused with an
+// evidence-publication budget rejection: the overlay resource
+// boundary is a collection/acquisition boundary, the publication
+// budget is an evidence-budget boundary.
+//
+// A file that grew after the collector admitted it therefore CANNOT
+// bypass the resource boundary merely because it retained the same
+// inode.
+func previewEvidenceFile(root *os.Root, relPath string,
+	collected os.FileInfo, limit int64) (string, bool, error) {
 	if relPath == "" {
 		return "", false, fmt.Errorf("empty relative path")
 	}
@@ -231,7 +284,7 @@ func previewEvidenceFile(root *os.Root, relPath string, collected os.FileInfo) (
 	// they are an explicitly disclosed RESOURCE boundary and a file
 	// refused by them is reported in the omissions section with a
 	// stable reason code (never as a silent drop).
-	data, rerr := io.ReadAll(file)
+	data, rerr := readBounded(file, limit)
 	if rerr != nil {
 		return "", false, fmt.Errorf("read %s via root: %w", rel, rerr)
 	}
@@ -243,6 +296,44 @@ func previewEvidenceFile(root *os.Root, relPath string, collected os.FileInfo) (
 		out += "\n"
 	}
 	return out, false, nil
+}
+
+// errEvidenceResourceLimit is returned when the acquired content
+// exceeds the applicable overlay resource boundary. The refusal is
+// explicit and distinguishable from an ordinary read failure.
+var errEvidenceResourceLimit = errors.New("evidence resource limit exceeded")
+
+// readBounded reads at most `limit` bytes and DETECTS an overflow.
+//
+// The read stops at limit+1 bytes. When more bytes are available the
+// function returns errEvidenceResourceLimit and NO content, so a
+// truncated body can never be published as if it were complete.
+func readBounded(r io.Reader, limit int64) ([]byte, error) {
+	if limit < 0 {
+		limit = 0
+	}
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%w: limit=%d bytes", errEvidenceResourceLimit, limit)
+	}
+	return data, nil
+}
+
+// overlayOmissionReason maps an acquisition error to a STABLE
+// omission reason code.
+//
+// A resource refusal is reported as OmitFileTooLarge (the per-file
+// boundary) or OmitAggregateLimit (the aggregate boundary), which are
+// DISTINCT from the evidence-publication budget rejection codes of the
+// omission ledger.
+func overlayOmissionReason(err error) string {
+	if errors.Is(err, errEvidenceResourceLimit) {
+		return OmitFileTooLarge
+	}
+	return OmitInspectFailed
 }
 
 // isBinaryBytes reports whether the supplied byte slice looks

@@ -1,24 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package mutationmatrix holds the GENUINE NON-VACUITY witnesses of
-// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W7).
+// Package mutationmatrix: mutation_matrix_test.go applies every
+// mutation of the matrix and verifies the UNMODIFIED / MUTATED /
+// RESTORED triple through the STRENGTHENED harness.
 //
-// Every witness applies a TEMPORARY, CONTROLLED mutation to the
-// PRODUCTION source, runs the ORIGINAL strengthened witness against
-// the mutated implementation, and asserts:
+// CORRECTION-01 (W2):
 //
-//	UNMODIFIED = PASS
-//	MUTATED    = FAIL
-//	RESTORED   = PASS
-//
-// The mutation is a textual edit of a real production file. The
-// mutation is applied inside an ISOLATED COPY of the repository, so
-// the live tree is never mutated and a parallel `go test ./...` run
-// can never observe a mutated file. The copy is discarded after the
-// mutation.
-//
-// The witness therefore proves that the PRODUCTION PATH, not an
-// already generated output string, carries the invariant.
+//   - The unmodified, mutated and restored states are evaluated
+//     against the SAME isolated source copy.
+//   - The ORIGINAL source bytes are restored between the mutated and
+//     the restored state.
+//   - The original, mutated and restored file hashes are recorded.
+//   - The live worktree is NEVER modified.
+//   - ONLY an expected behavioural assertion failure of the NAMED
+//     witness counts as a detection.
 package mutationmatrix
 
 import (
@@ -27,8 +22,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/s1onique/leamas/internal/execution/exectest"
 )
 
 // repoRoot returns the repository root of the running module.
@@ -99,73 +92,6 @@ func copyFile(src, dst string) error {
 	return err
 }
 
-// mutation is one controlled production mutation.
-type mutation struct {
-	// id identifies the mutation in the qualification receipt.
-	id string
-
-	// file is the production file, relative to the repository root.
-	file string
-
-	// old is the exact production text that is replaced.
-	old string
-
-	// replacement is the mutated production text.
-	replacement string
-
-	// pkg is the package whose witness must detect the mutation.
-	pkg string
-
-	// witness is the test-name pattern of the detecting witness.
-	witness string
-}
-
-// apply mutates the production file inside the isolated copy.
-func apply(t *testing.T, root string, m mutation) {
-	t.Helper()
-	full := filepath.Join(root, m.file)
-	original, err := os.ReadFile(full)
-	if err != nil {
-		t.Fatalf("read %s: %v", m.file, err)
-	}
-	content := string(original)
-	if strings.Count(content, m.old) != 1 {
-		t.Fatalf("mutation %s: the anchor text occurs %d times in %s, "+
-			"want exactly 1", m.id, strings.Count(content, m.old),
-			m.file)
-	}
-	mutated := strings.Replace(content, m.old, m.replacement, 1)
-	if err := os.WriteFile(full, []byte(mutated), 0o644); err != nil {
-		t.Fatalf("write %s: %v", m.file, err)
-	}
-}
-
-// runWitness runs the witness and reports whether it PASSED.
-func runWitness(t *testing.T, root, pkg, witness string) bool {
-	t.Helper()
-	out, err := exectest.CombinedOutput(exectest.Request{
-		Dir:  root,
-		Name: "go",
-		Args: []string{"test", "./" + pkg + "/",
-			"-run", witness, "-count=1", "-timeout", "20m"},
-		Env: append(os.Environ(), "CGO_ENABLED=0"),
-	})
-	if err == nil {
-		return true
-	}
-	t.Logf("witness output for %s:\n%s", witness,
-		truncateOutput(string(out)))
-	return false
-}
-
-// truncateOutput bounds the logged witness output.
-func truncateOutput(s string) string {
-	if len(s) <= 4000 {
-		return s
-	}
-	return s[:4000] + "\n...[truncated]"
-}
-
 // TestProductionMutationMatrix applies every mutation of the matrix and
 // verifies the UNMODIFIED / MUTATED / RESTORED triple.
 //
@@ -176,23 +102,70 @@ func TestProductionMutationMatrix(t *testing.T) {
 	for _, m := range mutations() {
 		m := m
 		t.Run(m.id, func(t *testing.T) {
-			if passed := runWitness(t, source, m.pkg, m.witness); !passed {
-				t.Fatalf("mutation %s: the UNMODIFIED implementation "+
-					"must PASS the witness %q", m.id, m.witness)
-			}
 			isolated := t.TempDir()
 			copyTree(t, source, isolated)
-			apply(t, isolated, m)
-			if passed := runWitness(t, isolated, m.pkg, m.witness); passed {
-				t.Fatalf("mutation %s: the MUTATED implementation "+
-					"must FAIL the witness %q", m.id, m.witness)
+
+			target := filepath.Join(isolated, m.file)
+			originalBytes, err := os.ReadFile(target)
+			if err != nil {
+				t.Fatalf("read %s: %v", m.file, err)
 			}
-			// The RESTORED implementation is the live tree: it was
-			// never mutated.
-			if passed := runWitness(t, source, m.pkg, m.witness); !passed {
-				t.Fatalf("mutation %s: the RESTORED implementation "+
-					"must PASS the witness %q", m.id, m.witness)
+			originalHash := hashOf(t, isolated, m.file)
+
+			// 1. UNMODIFIED state.
+			unmodified := evaluate(t, isolated, m.pkg, m.witness)
+			unmodified.FileHash = originalHash
+			if !unmodified.CompileOK {
+				t.Fatalf("%s", describe(m.id+" unmodified", unmodified))
 			}
+			if !unmodified.WitnessPassed {
+				t.Fatalf("%s", describe(m.id+" unmodified", unmodified))
+			}
+
+			// 2. MUTATED state: the anchor text is replaced by the
+			// mutated text INSIDE the original file content.
+			if strings.Count(string(originalBytes), m.old) != 1 {
+				t.Fatalf("mutation %s: the anchor text occurs %d "+
+					"times in %s, want exactly 1",
+					m.id, strings.Count(string(originalBytes), m.old),
+					m.file)
+			}
+			mutatedBytes := strings.Replace(string(originalBytes),
+				m.old, m.replacement, 1)
+			if err := os.WriteFile(target,
+				[]byte(mutatedBytes), 0o644); err != nil {
+				t.Fatalf("write %s: %v", m.file, err)
+			}
+			mutated := evaluate(t, isolated, m.pkg, m.witness)
+			mutated.FileHash = hashOf(t, isolated, m.file)
+			if mutated.FileHash == originalHash {
+				t.Fatalf("mutation %s: the mutated file is byte-identical "+
+					"to the original", m.id)
+			}
+			if !mutated.detected() {
+				t.Fatalf("mutation %s: the MUTATED implementation must "+
+					"produce an EXPECTED_BEHAVIORAL_ASSERTION failure "+
+					"of the named witness %q.\n%s",
+					m.id, m.witness, describe(m.id+" mutated", mutated))
+			}
+
+			// 3. RESTORED state: the ORIGINAL bytes are restored
+			// between the mutated and the restored state.
+			if err := os.WriteFile(target, originalBytes, 0o644); err != nil {
+				t.Fatalf("restore %s: %v", m.file, err)
+			}
+			restored := evaluate(t, isolated, m.pkg, m.witness)
+			restored.FileHash = hashOf(t, isolated, m.file)
+			if restored.FileHash != originalHash {
+				t.Fatalf("mutation %s: the restored file hash %s does "+
+					"not match the original hash %s",
+					m.id, restored.FileHash, originalHash)
+			}
+			if !restored.CompileOK || !restored.WitnessPassed {
+				t.Fatalf("%s", describe(m.id+" restored", restored))
+			}
+			t.Logf("mutation %s: original=%s mutated=%s restored=%s",
+				m.id, originalHash, mutated.FileHash, restored.FileHash)
 		})
 	}
 }

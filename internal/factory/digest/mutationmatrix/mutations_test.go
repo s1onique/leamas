@@ -8,6 +8,32 @@
 // retained.
 package mutationmatrix
 
+// mutation is one controlled production mutation.
+//
+// The type exists ONLY in the test build: the mutation infrastructure
+// is never part of the production surface.
+type mutation struct {
+	// id identifies the mutation in the qualification receipt.
+	id string
+
+	// file is the production file, relative to the repository root.
+	file string
+
+	// old is the exact production text that is replaced.
+	old string
+
+	// replacement is the mutated production text. It MUST be
+	// syntactically valid, compilable Go code.
+	replacement string
+
+	// pkg is the package whose witness must detect the mutation.
+	pkg string
+
+	// witness is the NAME of the detecting witness. The selection is
+	// anchored, so the witness is bound to this exact name.
+	witness string
+}
+
 // mutations returns the production mutation matrix.
 func mutations() []mutation {
 	return []mutation{
@@ -72,13 +98,31 @@ func mutations() []mutation {
 			witness: "TestWitness_B16_ThousandsOfFiles_CompleteInventoryRetained",
 		},
 		{
+			// CORRECTION-01 (W2): the replacement is SYNTACTICALLY
+			// VALID and COMPILABLE Go code. The predecessor replaced
+			// only the function HEADER, which left the original body
+			// dangling and produced a source that did not compile.
+			// A non-compiling mutation is NOT a mutation detection.
 			id:   "disable-artifact-recognition",
 			file: "internal/factory/digest/evidence_budget.go",
 			old: `func isLeamasDigestArtifactContent(prefix string) bool {
 	if prefix == "" {
 		return false
-	}`,
+	}
+	for _, line := range strings.SplitN(prefix, "\n", 20) {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed,
+			"LEAMAS_TARGETED_DIGEST_CONTRACT_VERSION:") {
+			return true
+		}
+		if trimmed == "# Targeted digest" {
+			return true
+		}
+	}
+	return false
+}`,
 			replacement: `func isLeamasDigestArtifactContent(prefix string) bool {
+	_ = prefix
 	return false
 }`,
 			pkg:     "internal/factory/digest",

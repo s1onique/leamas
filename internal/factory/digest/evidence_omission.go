@@ -48,7 +48,27 @@ import (
 
 // omissionLedger records the evidence disposition of every eligible
 // file. It is the single source of the omission summary.
+//
+// CORRECTION-01 (W4): the ledger also records the DISCOVERED file
+// identities, so the accounting relationship between the discovered
+// identities and their terminal dispositions is EXACT and verifiable:
+//
+//	discovered == complete + aggregate + perFile + excluded
+//	              + unavailable
+//
+// Every discovered identity has EXACTLY ONE terminal disposition.
+//
+// The BINARY classification is ORTHOGONAL to completeness: a binary
+// file is published COMPLETELY (its identity and its binary
+// disposition are published) but it carries NO textual body. The
+// binary accounting is therefore EXPLICITLY NON-ADDITIVE: the binary
+// paths are a SUBSET of the complete paths, and the summary says so.
+//
+// Artifact exclusions are NEVER counted as unavailable, unavailable
+// paths are NEVER counted as budget rejections, and budget-rejected
+// paths are NEVER counted as complete.
 type omissionLedger struct {
+	discovered  []string
 	aggregate   []string
 	perFile     []string
 	excluded    []string
@@ -59,6 +79,15 @@ type omissionLedger struct {
 
 // newOmissionLedger returns an empty ledger.
 func newOmissionLedger() *omissionLedger { return &omissionLedger{} }
+
+// recordDiscovered records a DISCOVERED file identity.
+//
+// The identity is recorded exactly once, before its terminal
+// disposition is decided, so the accounting relationship between the
+// discovered identities and their terminal dispositions is exact.
+func (l *omissionLedger) recordDiscovered(path string) {
+	l.discovered = append(l.discovered, path)
+}
 
 // recordAggregateRejection records a payload rejected by the AGGREGATE
 // budget.
@@ -162,6 +191,36 @@ func emitOmissionSummary(w *budgetWriter, l *omissionLedger) {
 		w.metaBlock("  - %s\n", PathEscape(p))
 	}
 	w.metaBlock("complete_evidence_files=%d\n", len(l.complete))
+	// CORRECTION-01 (W4): the DISPOSITION ACCOUNTING is published so
+	// that the relationship between the discovered file identities and
+	// their terminal dispositions is EXACT and checkable.
+	//
+	// The binary classification is orthogonal to completeness, so its
+	// accounting is explicitly NON-ADDITIVE: the binary paths are a
+	// SUBSET of the complete paths and are NOT counted again.
+	w.metaBlock("discovered_evidence_files=%d\n", len(l.discovered))
+	w.metaBlock("terminal_disposition_files=%d\n", l.terminalDispositionCount())
+	w.metaBlock("binary_accounting=SUBSET_OF_COMPLETE\n")
+	w.meta("discovered_evidence_paths:\n")
+	for _, p := range l.discovered {
+		w.metaBlock("  - %s\n", PathEscape(p))
+	}
+	w.meta("complete_evidence_paths:\n")
+	for _, p := range l.complete {
+		w.metaBlock("  - %s\n", PathEscape(p))
+	}
+}
+
+// terminalDispositionCount returns the number of discovered file
+// identities that carry a terminal disposition.
+//
+// The binary classification is orthogonal to completeness and is NOT
+// counted again: a binary file is published completely (its identity
+// and its binary disposition are published) but it carries no textual
+// body, so it is already counted among the complete paths.
+func (l *omissionLedger) terminalDispositionCount() int {
+	return len(l.complete) + len(l.aggregate) + len(l.perFile) +
+		len(l.excluded) + len(l.unavailable)
 }
 
 // omissionReason names the budget that caused the budget rejections.

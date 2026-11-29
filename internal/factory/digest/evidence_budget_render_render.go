@@ -59,6 +59,10 @@ func renderChangedFilesAndDiffsBounded(
 	}
 
 	for _, f := range files {
+		// CORRECTION-01 (W4): the DISCOVERED identity is recorded
+		// before its terminal disposition is decided, so the
+		// accounting relationship is exact.
+		ledger.recordDiscovered(f.Path)
 		w.beginFile()
 
 		class, size := classifyWorktreeFile(repoRoot, f.Path, outputAbs)
@@ -90,8 +94,31 @@ func renderChangedFilesAndDiffsBounded(
 		w.meta("\n")
 
 		acq := dirtyStagedAcquisition(repoRoot, f)
+
+		// CORRECTION-01 (W3): the ACQUISITION of a comparison and the
+		// PUBLICATION of the file's payload are SEPARATE authorities.
+		//
+		// The admission decision is taken FIRST, so the per-comparison
+		// status can name the truth:
+		//
+		//	COMPLETE               acquired AND published
+		//	ACQUIRED_NOT_PUBLISHED  acquired, but the payload was
+		//	                       suppressed by an explicit budget
+		//	UNAVAILABLE             the comparison could not be
+		//	                       acquired
+		//
+		// A comparison that was successfully acquired but NOT published
+		// is therefore NEVER described as completely published
+		// evidence.
+		reason := ""
+		if !acq.failed && acq.payload != "" {
+			reason = w.admissionReason(len(acq.payload))
+		}
+		published := !acq.failed && acq.payload != "" && reason == ""
+
 		for _, c := range acq.comparisons {
-			w.metaBlock("%sEvidence: %s\n", c.label, c.status)
+			w.metaBlock("%sEvidence: %s\n", c.label,
+				comparisonPublicationStatus(c, published))
 		}
 		if acq.failed {
 			// An acquisition failure is NEVER published as
@@ -110,7 +137,6 @@ func renderChangedFilesAndDiffsBounded(
 			ledger.recordComplete(f.Path)
 			continue
 		}
-		reason := w.admissionReason(len(acq.payload))
 		if reason != "" {
 			// The payload did not fit the effective budget. The
 			// evidence is suppressed EXPLICITLY and truthfully; no
@@ -127,14 +153,26 @@ func renderChangedFilesAndDiffsBounded(
 			continue
 		}
 		if !w.payload(acq.payload) {
+			// The admission decision was taken against the same
+			// remaining capacity, so this branch is a defensive
+			// double check. The rejection reason is named exactly.
+			blocked := w.admissionReason(len(acq.payload))
 			w.metaBlock(
 				"EvidenceCompleteness: INCOMPLETE\n"+
 					"SuppressionReason: %s\n",
-				w.admissionReason(len(acq.payload)))
-			ledger.recordAggregateRejection(f.Path)
+				blocked)
+			if blocked == "PAYLOAD_BYTES_EXCEED_PER_FILE_BUDGET" {
+				ledger.recordPerFileRejection(f.Path)
+			} else {
+				ledger.recordAggregateRejection(f.Path)
+			}
 			continue
 		}
 		if acq.binary {
+			// The binary disposition is an ANNOTATION of the
+			// complete textual disposition, not an additional
+			// terminal disposition: the accounting is explicitly
+			// non-additive (see evidence_omission.go).
 			ledger.recordBinary(f.Path)
 		}
 		w.meta("EvidenceCompleteness: COMPLETE\n")
@@ -309,12 +347,32 @@ func trackedFileAcquisition(repoRoot string, f ChangedFile) fileAcquisition {
 	return acq
 }
 
+// comparisonGitRunner is the injection seam of the comparison
+// acquisition.
+//
+// CORRECTION-01 (W3): the seam exists so the production acquisition
+// path can be exercised with DETERMINISTIC staged and unstaged
+// comparison faults. Permission-based fixtures are not used: they are
+// unreliable under a privileged execution environment.
+var comparisonGitRunner = func(repoRoot string, args []string) (string, error) {
+	return RunGit(repoRoot, args)
+}
+
+// setComparisonGitRunner installs an injected comparison runner and
+// returns a function that restores the previous one.
+func setComparisonGitRunner(
+	runner func(repoRoot string, args []string) (string, error)) func() {
+	previous := comparisonGitRunner
+	comparisonGitRunner = runner
+	return func() { comparisonGitRunner = previous }
+}
+
 // acquireComparison acquires ONE comparison of a tracked file.
 //
 // The comparison is acquired through the canonical Git diff. A Git
 // failure is an UNAVAILABLE acquisition, never an empty success.
 func acquireComparison(repoRoot, path, label string, args []string) comparisonAcquisition {
-	diff, err := RunGit(repoRoot, args)
+	diff, err := comparisonGitRunner(repoRoot, args)
 	if err != nil {
 		return comparisonAcquisition{
 			label:       label,
@@ -338,6 +396,33 @@ func acquireComparison(repoRoot, path, label string, args []string) comparisonAc
 		payload:     marker + diff,
 		disposition: AcquisitionTextAcquired,
 	}
+}
+
+// comparisonPublicationStatus names the PUBLICATION status of one
+// comparison.
+//
+// CORRECTION-01 (W3): the acquisition status and the publication
+// status are DISTINCT authorities.
+//
+//	ACQUIRED_NOT_PUBLISHED  the comparison was acquired, but the
+//	                       file's payload was not published
+//	UNAVAILABLE             the comparison could not be acquired
+//	COMPLETE                the comparison was acquired AND its
+//	                       content was published
+//	BINARY_IDENTIFIED       the content is binary and is published as
+//	                       a binary disposition
+func comparisonPublicationStatus(
+	c comparisonAcquisition, published bool) string {
+	if c.failed {
+		return "UNAVAILABLE"
+	}
+	if c.disposition == AcquisitionBinaryIdentified {
+		return string(AcquisitionBinaryIdentified)
+	}
+	if !published {
+		return "ACQUIRED_NOT_PUBLISHED"
+	}
+	return c.status
 }
 
 // suppressionReasonFor names the budget that suppressed the payload.

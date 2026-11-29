@@ -106,56 +106,261 @@ func cliFixture(t *testing.T) string {
 	return dir
 }
 
+// cliStagedFixture creates a repository with a STAGED modification of a
+// tracked file.
+func cliStagedFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	cliGit(t, dir, "init")
+	cliGit(t, dir, "config", "user.email", "test@example.com")
+	cliGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, "staged.txt"),
+		[]byte("original line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "-A")
+	cliGit(t, dir, "commit", "-m", "init")
+	if err := os.WriteFile(filepath.Join(dir, "staged.txt"),
+		[]byte("original line\nstaged evidence line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "staged.txt")
+	return dir
+}
+
+// cliDirtyFixture creates a repository with BOTH a tracked unstaged
+// modification and an untracked file.
+func cliDirtyFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	cliGit(t, dir, "init")
+	cliGit(t, dir, "config", "user.email", "test@example.com")
+	cliGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, "dirty.txt"),
+		[]byte("original line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "-A")
+	cliGit(t, dir, "commit", "-m", "init")
+	if err := os.WriteFile(filepath.Join(dir, "dirty.txt"),
+		[]byte("original line\ndirty evidence line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "untracked.txt"),
+		[]byte("untracked evidence line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	return dir
+}
+
+// cliCleanFixture creates a CLEAN repository whose HEAD carries a
+// closure manifest, so the automatic mode resolves an AUTHORITATIVE
+// range.
+//
+// The commit chain is:
+//
+//	F  baseline
+//	S  implementation (the subject)
+//	C  closure manifest (HEAD)
+func cliCleanFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	cliGit(t, dir, "init")
+	cliGit(t, dir, "config", "user.email", "test@example.com")
+	cliGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, "committed.txt"),
+		[]byte("committed line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "-A")
+	cliGit(t, dir, "commit", "-m", "baseline")
+	freeze := cliGitValue(t, dir, "rev-parse", "HEAD")
+
+	if err := os.WriteFile(filepath.Join(dir, "second.txt"),
+		[]byte("second committed line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "-A")
+	cliGit(t, dir, "commit", "-m", "ACT-LEAMAS-CLIE2E01: subject")
+	subject := cliGitValue(t, dir, "rev-parse", "HEAD")
+	subjectTree := cliGitValue(t, dir, "rev-parse", "HEAD^{tree}")
+
+	manifests := filepath.Join(dir, "docs", "closure-manifests")
+	if err := os.MkdirAll(manifests, 0o755); err != nil {
+		t.Fatalf("mkdir manifests: %v", err)
+	}
+	body := `{
+  "contract_version": 1,
+  "act_id": "ACT-LEAMAS-CLIE2E01",
+  "plan": {"path": "docs/closure-plans/ACT-LEAMAS-CLIE2E01.json"},
+  "plan_freeze": {
+    "freeze_commit": "` + freeze + `",
+    "plan_path": "docs/closure-plans/ACT-LEAMAS-CLIE2E01.json",
+    "subject_commit": "` + subject + `"
+  },
+  "subject": {"commit_oid": "` + subject + `", "tree_oid": "` + subjectTree + `"},
+  "verdict": "pass",
+  "runner": {"binary_sha256": "deadbeef"}
+}
+`
+	if err := os.WriteFile(
+		filepath.Join(manifests, "ACT-LEAMAS-CLIE2E01.json"),
+		[]byte(body), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	cliGit(t, dir, "add", "docs/closure-manifests")
+	cliGit(t, dir, "commit", "-m", "docs(close): ACT-LEAMAS-CLIE2E01 manifest")
+	return dir
+}
+
+// cliGitValue runs a git command and returns its trimmed stdout.
+func cliGitValue(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	b, err := exectest.CombinedOutput(exectest.Request{
+		Dir:  dir,
+		Name: "git",
+		Args: args,
+	})
+	if err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, string(b))
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// cliOverlayFixture creates a repository with an IGNORED directory that
+// carries one overlay file.
+func cliOverlayFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	cliGit(t, dir, "init")
+	cliGit(t, dir, "config", "user.email", "test@example.com")
+	cliGit(t, dir, "config", "user.name", "Test")
+	ignored := filepath.Join(dir, "ignored-a")
+	if err := os.MkdirAll(ignored, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ignored, "overlay.txt"),
+		[]byte("ignored overlay evidence line\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"),
+		[]byte("ignored-a/\n"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	cliGit(t, dir, "add", "-A")
+	cliGit(t, dir, "commit", "-m", "init")
+	return dir
+}
+
 // TestCLIEndToEnd_PublishedFileCarriesEvidence runs the actual
 // source-built executable in every supported mode and checks the
 // PUBLISHED FILE against the expected evidence content.
+//
+// CORRECTION-01 (W7): every fixture MUST contain REAL evidence. The
+// assertion checks the ACTUAL evidence body and its DISPOSITION, not
+// merely a heading, a filename, a file length or a policy label.
 func TestCLIEndToEnd_PublishedFileCarriesEvidence(t *testing.T) {
 	bin := sourceBuiltBinary(t)
-	dir := cliFixture(t)
-	out := filepath.Join(t.TempDir(), "digest.txt")
 
 	cases := []struct {
-		name string
-		args []string
-		want []string
+		name    string
+		fixture func(t *testing.T) string
+		args    func(out string) []string
+		want    []string
 	}{
 		{
-			name: "range mode",
-			args: []string{"factory", "digest", "--range",
-				"HEAD~1..HEAD", "--output", out},
-			want: []string{"## Diffs", "second.txt"},
+			name:    "explicit range",
+			fixture: cliFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--range",
+					"HEAD~1..HEAD", "--output", out}
+			},
+			want: []string{
+				"## Diffs",
+				"=== second.txt ===",
+				"second committed line",
+				"EvidenceCompleteness: COMPLETE",
+			},
 		},
 		{
-			name: "dirty mode",
-			args: []string{"factory", "digest", "--dirty",
-				"--output", out},
-			want: []string{"## Diffs", "untracked.txt",
-				"untracked evidence line"},
+			name:    "explicit staged mode with a staged modification",
+			fixture: cliStagedFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--staged",
+					"--output", out}
+			},
+			want: []string{
+				"## Diffs",
+				"=== staged.txt ===",
+				"staged evidence line",
+				"StagedEvidence: COMPLETE",
+				"EvidenceCompleteness: COMPLETE",
+			},
 		},
 		{
-			name: "staged mode",
-			args: []string{"factory", "digest", "--staged",
-				"--output", out},
-			want: []string{"## Diffs"},
+			name:    "dirty mode with tracked and untracked modifications",
+			fixture: cliDirtyFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--dirty",
+					"--output", out}
+			},
+			want: []string{
+				"## Diffs",
+				"=== untracked.txt ===",
+				"untracked evidence line",
+				"=== dirty.txt ===",
+				"dirty evidence line",
+				"EvidenceCompleteness: COMPLETE",
+			},
 		},
 		{
-			name: "automatic dirty mode",
-			args: []string{"factory", "digest", "--output", out},
-			want: []string{"## Diffs", "untracked.txt"},
+			name:    "automatic dirty mode",
+			fixture: cliDirtyFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--output", out}
+			},
+			want: []string{
+				"## Diffs",
+				"=== untracked.txt ===",
+				"untracked evidence line",
+				"EvidenceCompleteness: COMPLETE",
+			},
 		},
 		{
-			name: "explicit evidence path selection",
-			args: []string{"factory", "digest", "--dirty",
-				"--evidence-path", ".", "--output", out},
-			want: []string{"## Diffs"},
+			name:    "automatic clean range mode",
+			fixture: cliCleanFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--output", out}
+			},
+			want: []string{
+				"## Diffs",
+				"=== second.txt ===",
+				"second committed line",
+				"EvidenceCompleteness: COMPLETE",
+			},
+		},
+		{
+			name:    "explicit ignored-file overlay selection",
+			fixture: cliOverlayFixture,
+			args: func(out string) []string {
+				return []string{"factory", "digest", "--dirty",
+					"--evidence-path", "ignored-a", "--output", out}
+			},
+			want: []string{
+				"## EVIDENCE_OVERLAY",
+				"ignored-a/overlay.txt",
+				"ignored overlay evidence line",
+			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			dir := tc.fixture(t)
+			out := filepath.Join(t.TempDir(), "digest.txt")
 			b, err := exectest.CombinedOutput(exectest.Request{
 				Dir:  dir,
 				Name: bin,
-				Args: tc.args,
+				Args: tc.args(out),
 			})
 			if err != nil {
 				t.Fatalf("the CLI failed: %v\n%s", err, string(b))
