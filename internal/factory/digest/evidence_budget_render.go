@@ -46,7 +46,24 @@ type budgetWriter struct {
 	perFile    int64 // PAYLOAD bytes written in the current file
 	totalCap   int64 // 0 == unlimited
 	perFileCap int64 // 0 == unlimited
-	exhausted  bool  // true once the aggregate payload budget is spent
+
+	// exhausted reports that the AGGREGATE capacity is FULLY
+	// CONSUMED (used >= totalCap). It does NOT report that a single
+	// payload was refused.
+	//
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4): the
+	// predecessor set this flag whenever the aggregate budget refused
+	// a payload, which produced a CONTRADICTORY state: the writer
+	// claimed exhaustion while capacity remained and a smaller payload
+	// could still be admitted. Refusing an oversized payload is a
+	// REJECTION, not an exhaustion.
+	exhausted bool
+
+	// rejectedTotal counts the payloads refused by the AGGREGATE
+	// budget; rejectedPerFile counts the payloads refused by the
+	// PER-FILE budget.
+	rejectedTotal   int64
+	rejectedPerFile int64
 }
 
 // newBudgetWriter creates a writer for the given policy.
@@ -63,7 +80,33 @@ func (w *budgetWriter) String() string { return w.sb.String() }
 // Used returns the cumulative PAYLOAD bytes written.
 func (w *budgetWriter) Used() int64 { return w.used }
 
-// Exhausted reports whether the aggregate payload budget is spent.
+// RemainingCapacity returns the aggregate capacity still available.
+//
+// A negative value means the aggregate budget is UNLIMITED.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4): the
+// remaining capacity is the single authority for aggregate admission.
+func (w *budgetWriter) RemainingCapacity() int64 {
+	if w.totalCap <= 0 {
+		return -1
+	}
+	return w.totalCap - w.used
+}
+
+// RejectedTotal returns the number of payloads refused by the
+// AGGREGATE budget.
+func (w *budgetWriter) RejectedTotal() int64 { return w.rejectedTotal }
+
+// RejectedPerFile returns the number of payloads refused by the
+// PER-FILE budget.
+func (w *budgetWriter) RejectedPerFile() int64 { return w.rejectedPerFile }
+
+// Exhausted reports whether the aggregate payload capacity is FULLY
+// CONSUMED.
+//
+// It does NOT report that a payload was refused: refusing an oversized
+// payload leaves capacity behind, and a smaller payload may still be
+// admitted (see W4).
 func (w *budgetWriter) Exhausted() bool { return w.exhausted }
 
 // beginFile resets the per-file payload counter.
@@ -110,6 +153,24 @@ func (w *budgetWriter) payloadBlocker(n int) (perFile bool, blocked bool) {
 	return false, false
 }
 
+// admissionReason names the budget that blocks a payload of `n` bytes.
+// The empty string means the payload is admissible.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4): this is
+// the SINGLE admission authority. Both the per-file and the aggregate
+// admission decision are taken here, against the REMAINING capacity,
+// in the existing file order.
+func (w *budgetWriter) admissionReason(n int) string {
+	perFile, blocked := w.payloadBlocker(n)
+	if !blocked {
+		return ""
+	}
+	if perFile {
+		return "PAYLOAD_BYTES_EXCEED_PER_FILE_BUDGET"
+	}
+	return "PAYLOAD_BYTES_EXCEED_TOTAL_BUDGET"
+}
+
 // payloadSuppressionReason names the budget that blocks a payload of
 // `n` bytes. The empty string means the payload fits.
 func (w *budgetWriter) payloadSuppressionReason(n int) string {
@@ -127,16 +188,21 @@ func (w *budgetWriter) payloadSuppressionReason(n int) string {
 // written in full or not at all.
 //
 // Returns whether the payload was published.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4): the
+// admission decision is taken against the REMAINING aggregate capacity.
+// Rejecting an oversized payload does NOT exhaust the capacity: a
+// subsequent, smaller payload is still considered and may be admitted.
 func (w *budgetWriter) payload(s string) bool {
 	if s == "" {
 		return true
 	}
 	perFile, blocked := w.payloadBlocker(len(s))
 	if blocked {
-		if !perFile {
-			// The AGGREGATE budget is spent: the writer is exhausted
-			// and no further payload can be published.
-			w.exhausted = true
+		if perFile {
+			w.rejectedPerFile++
+		} else {
+			w.rejectedTotal++
 		}
 		return false
 	}
@@ -149,8 +215,8 @@ func (w *budgetWriter) payload(s string) bool {
 	return true
 }
 
-// markExhausted records that the aggregate payload budget is spent, so
-// no further payload is published.
+// markExhausted records that the aggregate payload capacity is fully
+// consumed, so no further payload is published.
 func (w *budgetWriter) markExhausted() { w.exhausted = true }
 
 // renderArtifactDisposition renders the identity disposition of a

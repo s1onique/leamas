@@ -221,23 +221,25 @@ func previewEvidenceFile(root *os.Root, relPath string, collected os.FileInfo) (
 		)
 	}
 
-	// boundedReader limits the read to MaxEvidencePreviewBytes
-	// and lets the binary classifier see exactly the bytes
-	// that are returned to the renderer.
-	const previewCap = 16 * 1024 // 16 KiB preview cap
-	lr := &io.LimitedReader{R: file, N: previewCap + 1}
-	data, rerr := io.ReadAll(lr)
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W5): the
+	// predecessor truncated every overlay file at a 16 KiB preview
+	// cap WITHOUT disclosing it. A silent truncation of ordinary text
+	// contradicts the unlimited publication authority, so the overlay
+	// now renders the COMPLETE content of the bytes it classified.
+	//
+	// The collector's per-file and aggregate caps remain in force:
+	// they are an explicitly disclosed RESOURCE boundary and a file
+	// refused by them is reported in the omissions section with a
+	// stable reason code (never as a silent drop).
+	data, rerr := io.ReadAll(file)
 	if rerr != nil {
 		return "", false, fmt.Errorf("read %s via root: %w", rel, rerr)
-	}
-	if int64(len(data)) > previewCap {
-		data = data[:previewCap]
 	}
 	if isBinaryBytes(data) {
 		return "", true, nil
 	}
 	out := string(data)
-	if !strings.HasSuffix(out, "\n") {
+	if out != "" && !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
 	return out, false, nil

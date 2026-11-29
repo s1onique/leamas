@@ -35,26 +35,28 @@ func parseDigestArgs(args []string) (digestArgs, error) {
 	result := digestArgs{}
 
 	for i := 0; i < len(args); i++ {
-		// The `--flag=value` spelling is handled before the switch,
-		// because the switch matches exact argument strings.
-		if strings.HasPrefix(args[i], "--max-total-bytes=") {
-			value, err := digest.ParseBudgetBytes(
-				strings.TrimPrefix(args[i], "--max-total-bytes="))
+		// The budget flags accept BOTH spellings (`--flag value` and
+		// `--flag=value`). They are matched by PREFIX here because
+		// the switch below matches exact argument strings. The
+		// parsing itself lives in exactly ONE place: parseBudgetFlag.
+		if args[i] == "--max-total-bytes" ||
+			strings.HasPrefix(args[i], "--max-total-bytes=") {
+			value, extra, err := parseBudgetFlag(args, i, "--max-total-bytes")
 			if err != nil {
-				return digestArgs{}, fmt.Errorf(
-					"invalid --max-total-bytes: %w", err)
+				return digestArgs{}, err
 			}
 			result.budget.MaxTotalBytes = value
+			i += extra
 			continue
 		}
-		if strings.HasPrefix(args[i], "--max-file-bytes=") {
-			value, err := digest.ParseBudgetBytes(
-				strings.TrimPrefix(args[i], "--max-file-bytes="))
+		if args[i] == "--max-file-bytes" ||
+			strings.HasPrefix(args[i], "--max-file-bytes=") {
+			value, extra, err := parseBudgetFlag(args, i, "--max-file-bytes")
 			if err != nil {
-				return digestArgs{}, fmt.Errorf(
-					"invalid --max-file-bytes: %w", err)
+				return digestArgs{}, err
 			}
 			result.budget.MaxFileBytes = value
+			i += extra
 			continue
 		}
 		switch args[i] {
@@ -90,20 +92,6 @@ func parseDigestArgs(args []string) (digestArgs, error) {
 			}
 			result.evidencePaths = append(result.evidencePaths, args[i+1])
 			i++
-		case "--max-total-bytes":
-			value, consumed, err := parseBudgetFlag(args, i, "--max-total-bytes")
-			if err != nil {
-				return digestArgs{}, err
-			}
-			result.budget.MaxTotalBytes = value
-			i += consumed
-		case "--max-file-bytes":
-			value, consumed, err := parseBudgetFlag(args, i, "--max-file-bytes")
-			if err != nil {
-				return digestArgs{}, err
-			}
-			result.budget.MaxFileBytes = value
-			i += consumed
 		default:
 			return digestArgs{}, fmt.Errorf("unknown flag: %s", args[i])
 		}
@@ -146,13 +134,23 @@ func parseDigestArgs(args []string) (digestArgs, error) {
 // parseBudgetFlag parses an evidence budget flag.
 //
 // Both spellings are accepted: `--max-total-bytes 4096` and
-// `--max-total-bytes=4096`. The returned `consumed` is the number of
-// argument slots the flag occupies.
+// `--max-total-bytes=4096`.
+//
+// The returned `extra` is the number of ADDITIONAL argument slots the
+// flag consumes BEYOND the flag slot itself:
+//
+//	inline spelling (`--flag=value`) -> extra == 0
+//	separated spelling (`--flag value`) -> extra == 1
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W1): the
+// predecessor returned the TOTAL number of slots (2 for the
+// separated spelling) and the caller advanced the cursor by that
+// amount IN ADDITION to the loop increment. The value slot was
+// therefore skipped twice and the argument following the budget
+// value was silently consumed as if it were a flag.
 //
 // The value MUST be a non-negative decimal integer. A negative value,
 // a malformed value and an overflowing value are all REJECTED.
-//
-// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01.
 func parseBudgetFlag(args []string, i int, flag string) (int64, int, error) {
 	arg := args[i]
 	if inline, ok := strings.CutPrefix(arg, flag+"="); ok {
@@ -160,7 +158,7 @@ func parseBudgetFlag(args []string, i int, flag string) (int64, int, error) {
 		if err != nil {
 			return 0, 0, fmt.Errorf("invalid %s: %w", flag, err)
 		}
-		return value, 1, nil
+		return value, 0, nil
 	}
 	if i+1 >= len(args) {
 		return 0, 0, fmt.Errorf("%s requires a byte count argument", flag)
@@ -169,7 +167,7 @@ func parseBudgetFlag(args []string, i int, flag string) (int64, int, error) {
 	if err != nil {
 		return 0, 0, fmt.Errorf("invalid %s: %w", flag, err)
 	}
-	return value, 2, nil
+	return value, 1, nil
 }
 
 func formatElapsed(d time.Duration) string {

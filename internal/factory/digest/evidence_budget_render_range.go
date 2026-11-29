@@ -104,7 +104,7 @@ func renderRangeFileEvidenceBoundedWithRunner(
 	baseHistoricalClassifier := loadHistoricalClassifierDataBatch(
 		runner, repoRoot, immutableBase, baseHistPaths)
 
-	var omitted []string
+	ledger := newOmissionLedger()
 	for _, f := range files {
 		w.beginFile()
 
@@ -142,6 +142,7 @@ func renderRangeFileEvidenceBoundedWithRunner(
 			renderRangeIdentityDisposition(w, repoRoot, f,
 				class, blobSize, rangeBlobOIDMap, left, right,
 				evidenceSource)
+			ledger.recordExclusion(f.Path)
 			continue
 		}
 
@@ -171,15 +172,23 @@ func renderRangeFileEvidenceBoundedWithRunner(
 			w.metaBlock("Status: %s\n\n", f.Status)
 			w.metaBlock("(range diff unavailable: %v)\n", patchErr)
 			w.meta("EvidenceCompleteness: UNAVAILABLE\n")
+			w.metaBlock("AcquisitionDisposition: %s\n",
+				AcquisitionReadFailed)
+			ledger.recordUnavailable(f.Path)
 			continue
 		}
 
 		// The per-file budget applies to the ACTUAL patch bytes.
-		// With an unlimited per-file budget this never fires.
-		if !budget.FileUnlimited() &&
-			int64(patchBytes) > budget.MaxFileBytes {
+		//
+		// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4):
+		// the admission decision is taken by the SINGLE authority
+		// (budgetWriter.admissionReason), not by an independent
+		// comparison in this renderer.
+		if w.admissionReason(patchBytes) ==
+			"PAYLOAD_BYTES_EXCEED_PER_FILE_BUDGET" {
 			renderRangeIncompleteDisposition(w, f, blobSize,
 				patchBytes, rangeBlobOIDMap, left, right, spec)
+			ledger.recordPerFileRejection(f.Path)
 			continue
 		}
 
@@ -222,6 +231,7 @@ func renderRangeFileEvidenceBoundedWithRunner(
 		if patch == "" {
 			w.meta("(no diff available)\n")
 			w.meta("EvidenceCompleteness: COMPLETE\n")
+			ledger.recordComplete(f.Path)
 			continue
 		}
 
@@ -229,37 +239,22 @@ func renderRangeFileEvidenceBoundedWithRunner(
 			// The payload did not fit the effective aggregate budget.
 			// The identity and the omission reason are still
 			// published: the budget never loses the inventory.
-			omitted = append(omitted, f.Path)
+			reason := w.admissionReason(len(patch))
+			if reason == "PAYLOAD_BYTES_EXCEED_PER_FILE_BUDGET" {
+				ledger.recordPerFileRejection(f.Path)
+			} else {
+				ledger.recordAggregateRejection(f.Path)
+			}
 			w.metaBlock(
 				"EvidenceCompleteness: INCOMPLETE\n"+
 					"SuppressionReason: %s\n",
-				w.payloadSuppressionReason(len(patch)))
+				reason)
 			continue
 		}
 		w.meta("EvidenceCompleteness: COMPLETE\n")
+		ledger.recordComplete(f.Path)
 	}
 
-	emitOmissionSummary(w, omitted)
+	emitOmissionSummary(w, ledger)
 	return w.String()
-}
-
-// emitOmissionSummary writes the deterministic summary of the files
-// whose payload was suppressed by an EXPLICIT budget.
-//
-// The summary is MANDATORY metadata: it is never suppressed, so the
-// disclosure survives the exhaustion that caused it.
-func emitOmissionSummary(w *budgetWriter, omitted []string) {
-	if len(omitted) == 0 {
-		return
-	}
-	w.meta("---")
-	w.meta("## File Evidence Omission\n")
-	w.metaBlock("EVIDENCE_TRUNCATED=true\nomitted_files=%d\nreason=%s\n",
-		len(omitted), "TOTAL_RENDER_BUDGET")
-	// Every omitted file is named: the omission record must not lose
-	// an identity, and no fixed reservation may truncate the list.
-	w.meta("omitted_paths:\n")
-	for _, p := range omitted {
-		w.metaBlock("  - %s\n", PathEscape(p))
-	}
 }

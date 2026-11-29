@@ -31,13 +31,27 @@ func TestEvidenceBudget_NoMidTokenTruncation(t *testing.T) {
 	w.beginFile()
 	w.metaBlock("prefix-1")
 	// A 1000-byte payload cannot fit the remaining budget: it MUST be
-	// dropped entirely, and the writer MUST report exhaustion.
+	// dropped entirely.
 	if w.payload(strings.Repeat("x", 1000)) {
 		t.Fatalf("F12 setup: the oversized payload must not be published")
 	}
-	if !w.Exhausted() {
-		t.Fatalf("F12 setup: writer should be exhausted after the drop; got used=%d",
-			w.Used())
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01 (W4): the
+	// refusal of an oversized payload is a REJECTION, not an
+	// exhaustion. The aggregate capacity is still 50 bytes, so the
+	// writer is NOT exhausted and a smaller payload would still be
+	// admitted. The predecessor asserted the contradictory state.
+	if w.Exhausted() {
+		t.Fatalf("F12 setup: a refused payload must not be reported "+
+			"as an exhaustion; used=%d remaining=%d",
+			w.Used(), w.RemainingCapacity())
+	}
+	if w.RejectedTotal() != 1 {
+		t.Fatalf("F12 setup: the refusal must be counted; got %d",
+			w.RejectedTotal())
+	}
+	if w.RemainingCapacity() != 50 {
+		t.Fatalf("F12 setup: the remaining capacity must be preserved; "+
+			"got %d", w.RemainingCapacity())
 	}
 	out := w.String()
 	// A truncated block would contain a run of "x" characters; a
