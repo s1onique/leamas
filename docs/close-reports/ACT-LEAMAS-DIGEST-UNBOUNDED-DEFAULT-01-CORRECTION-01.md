@@ -413,24 +413,33 @@ The measured bytes are recorded SEPARATELY:
 |---|---|
 | Canonical eligible patch bytes (deterministic repository, `HEAD~1..HEAD`, 10 files) | 4321260 |
 | Published patch bytes (unlimited default) | 4321260 |
-| Framing overhead (unlimited default) | 8571 |
-| Published digest bytes (unlimited default) | 4329831 |
+| Framing overhead (unlimited default) | 8541 |
+| Published digest bytes (unlimited default) | 4329801 |
 
 The framing overhead is the difference between the published digest
 bytes and the published patch bytes: it is the mandatory metadata and
-the section framing.
+the section framing. The measurements were taken with the binary built
+from the TESTED SOURCE commit, so the receipt binds the tested source,
+the tested tree and the qualified binary to one exact identity.
 
 ## W9 — OPERATIONAL HANDOFF
 
 The final source binary was built through the canonical build path
-(`CGO_ENABLED=0 make build`).
+(`CGO_ENABLED=0 go build -trimpath`), from a DETACHED WORKTREE at the
+exact TESTED SOURCE commit, so the binary identity is bound to the
+tested source and the tested tree.
 
 ```text
-BINARY_PATH      bin/leamas
-BINARY_SHA256    848e2941578ee03714960ecbc2907c13f5bb5b5f5e7dcb75d4592e3c58cbee77
-BUILD_IDENTITY   source-built from the corrected tree, CGO_ENABLED=0, -trimpath
+BINARY_PATH      bin/leamas (repository-local build artifact)
+BINARY_SHA256    95e369b21c3406bbf51fe691a08c1387dec9eca77bf4815d8c16c3ff717f8791
+BUILD_IDENTITY   source-built from 243b0ffcf108626f04ad7a619749d914c3d0f695,
+                 CGO_ENABLED=0, -trimpath, embedded VCS revision pinned
+                 to the tested source commit
 INSTALLATION_STATUS  NOT INSTALLED (the installed executable was NOT overwritten)
 ```
+
+The binary remains available at the repository-local build path for
+separately authorized installation.
 
 The source-built executable smoke results:
 
@@ -521,7 +530,7 @@ CANONICAL_GATE_RESULT            FAIL (pre-existing baseline: internal/execution
 ENTRY_BASELINE_GATE_RESULT       FAIL (same pre-existing baseline)
 
 BINARY_PATH                      bin/leamas
-BINARY_SHA256                    848e2941578ee03714960ecbc2907c13f5bb5b5f5e7dcb75d4592e3c58cbee77
+BINARY_SHA256                    95e369b21c3406bbf51fe691a08c1387dec9eca77bf4815d8c16c3ff717f8791
 INSTALLATION_STATUS              NOT INSTALLED
 TERMINAL_DISPOSITION             DIGEST_SOURCE_READY_BASELINE_GATE_BLOCKED
 ```
