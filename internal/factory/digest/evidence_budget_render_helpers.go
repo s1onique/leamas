@@ -21,7 +21,6 @@
 package digest
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -267,33 +266,15 @@ func parseNumstatInt64(s string) int64 {
 	return n
 }
 
-// truncateLongLines enforces MaxPerLineBytes on every physical
-// line of `s`. Lines that exceed the cap are truncated and
-// tagged with a deterministic marker. This is the second-line
-// defense (F11).
-func truncateLongLines(s string) string {
-	if s == "" {
-		return s
-	}
-	lines := strings.Split(s, "\n")
-	var sb strings.Builder
-	sb.Grow(len(s))
-	for i, line := range lines {
-		if len(line) > MaxPerLineBytes {
-			fmt.Fprintf(&sb,
-				"%s\n[truncated: line=%d bytes, "+
-					"max=%d bytes]\n",
-				line[:MaxPerLineBytes], len(line),
-				MaxPerLineBytes)
-			continue
-		}
-		sb.WriteString(line)
-		if i < len(lines)-1 {
-			sb.WriteByte('\n')
-		}
-	}
-	return sb.String()
-}
+// truncateLongLines is REMOVED.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the predecessor truncated
+// every physical line longer than 4 KiB and tagged the truncation. A
+// physical line length must NEVER truncate otherwise admissible
+// textual evidence, so the helper is gone. The per-file and aggregate
+// budgets now apply to the patch BYTES as a whole, and an explicit
+// budget produces a truthful INCOMPLETE disposition instead of a
+// silently mangled body.
 
 // resolveRangeEndpoints normalizes a range spec into
 // (classificationLeft, classificationRight) where those

@@ -72,10 +72,10 @@ func TestAmendment_A6_GitCaptureIsBounded(t *testing.T) {
 	if MaxGitCaptureBytes <= 0 {
 		t.Fatalf("MaxGitCaptureBytes must be a positive bound")
 	}
-	if MaxGitCaptureBytes < MaxPerFileBytes {
+	if MaxGitCaptureBytes < LegacyMaxPerFileBytes {
 		t.Fatalf("MaxGitCaptureBytes=%d must exceed the per-file "+
 			"evidence budget=%d so an ordinary patch is never "+
-			"refused", MaxGitCaptureBytes, MaxPerFileBytes)
+			"refused", MaxGitCaptureBytes, LegacyMaxPerFileBytes)
 	}
 }
 

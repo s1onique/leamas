@@ -41,6 +41,11 @@ Mode: <mode>
 ## DEPENDENCY_DELTA
 ...
 
+## Evidence budget policy
+EvidenceBudgetPolicy:
+  MaxTotalBytes: UNLIMITED
+  MaxFileBytes: UNLIMITED
+
 ## Changed files
 ...
 
@@ -49,6 +54,25 @@ Mode: <mode>
 
 ## Workflow anchors
 ...
+```
+
+The `## Evidence budget policy` block publishes the EFFECTIVE evidence
+budget. Since `ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01` the default is
+unlimited; a finite policy is only produced when the caller requests one
+explicitly with `--max-total-bytes` / `--max-file-bytes`.
+
+The block is published inside the file-evidence section, which is hashed as
+`file_evidence_sha256`. The contract version is unchanged at `3`: no header
+field was added, removed, renamed or reordered, and no hashed section was
+added, removed or renamed.
+
+An example with an explicit finite aggregate budget:
+
+```
+## Evidence budget policy
+EvidenceBudgetPolicy:
+  MaxTotalBytes: 4194304
+  MaxFileBytes: UNLIMITED
 ```
 
 ## Example Headers

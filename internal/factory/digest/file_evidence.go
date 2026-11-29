@@ -265,5 +265,6 @@ func RenderRangeFileEvidence(repoRoot string, files []RangeFile, rangeSpec strin
 // renderRangeFileEvidenceWithRunner renders range file evidence using the provided runner.
 // This allows tests to inject a fake runner for controlled error injection.
 func renderRangeFileEvidenceWithRunner(runner gitRunner, repoRoot string, files []RangeFile, rangeSpec string) string {
-	return renderRangeFileEvidenceBoundedWithRunner(runner, repoRoot, files, rangeSpec, "")
+	return renderRangeFileEvidenceBoundedWithRunner(runner, repoRoot, files,
+		rangeSpec, "", DefaultEvidenceBudget())
 }

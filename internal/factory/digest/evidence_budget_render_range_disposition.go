@@ -28,7 +28,7 @@ import "path/filepath"
 // preserved in range mode; it was contract-drifted to the generic
 // LARGE_FILE_EVIDENCE_BOUNDED.
 func renderRangeIdentityDisposition(
-	bw *boundedWriter, repoRoot string, f RangeFile,
+	w *budgetWriter, repoRoot string, f RangeFile,
 	class EvidenceClass, blobSize int64,
 	rangeBlobOIDMap map[string]RangeBlobResult,
 	left, right string, evidenceSource string,
@@ -38,8 +38,8 @@ func renderRangeIdentityDisposition(
 	// preimage lives there.
 	baseRes := rangeBlobOIDMap[left+":"+rangeBaseIdentityPath(f)]
 	headRes := rangeBlobOIDMap[right+":"+f.Path]
-	appendBlock(bw, "\n=== %s ===\n", PathEscape(f.Path))
-	appendBlock(bw, "Status: %s\n\n", f.Status)
+	w.metaBlock("\n=== %s ===\n", PathEscape(f.Path))
+	w.metaBlock("Status: %s\n\n", f.Status)
 	warningCode := WarningCodeLargeFileBounded
 	bodyNote := "Body: suppressed (historical diff " +
 		"size exceeds per-file budget)"
@@ -62,7 +62,7 @@ func renderRangeIdentityDisposition(
 		sha256Line = "SHA256: " +
 			sha256HexFile(filepath.Join(repoRoot, f.Path)) + "\n"
 	}
-	appendBlock(bw,
+	w.metaBlock(
 		"Classification: %s\n"+
 			"EffectiveSize: %d\n"+
 			sha256Line+
@@ -105,10 +105,10 @@ func sha256Line2(evidenceSource string) string {
 // UNAVAILABLE, and it never presents a comparison against mutable
 // state as if it were the historical range.
 func renderRangeEndpointUnavailableDisposition(
-	bw *boundedWriter, f RangeFile) {
-	appendBlock(bw, "\n=== %s ===\n", PathEscape(f.Path))
-	appendBlock(bw, "Status: %s\n\n", f.Status)
-	appendBlock(bw,
+	w *budgetWriter, f RangeFile) {
+	w.metaBlock("\n=== %s ===\n", PathEscape(f.Path))
+	w.metaBlock("Status: %s\n\n", f.Status)
+	w.metaBlock(
 		"EvidenceCompleteness: UNAVAILABLE\n"+
 			"SuppressionReason: COMPARISON_ENDPOINTS_UNAVAILABLE\n"+
 			"WarningCode: %s\n"+
@@ -136,15 +136,15 @@ func renderRangeEndpointUnavailableDisposition(
 // executing it reproduces the exact patch. The base blob identity is
 // resolved through the RENAME SOURCE path.
 func renderRangeIncompleteDisposition(
-	bw *boundedWriter, f RangeFile, blobSize int64, patchBytes int,
+	w *budgetWriter, f RangeFile, blobSize int64, patchBytes int,
 	rangeBlobOIDMap map[string]RangeBlobResult,
 	left, right string, spec PatchSpec,
 ) {
 	baseRes := rangeBlobOIDMap[left+":"+rangeBaseIdentityPath(f)]
 	headRes := rangeBlobOIDMap[right+":"+f.Path]
-	appendBlock(bw, "\n=== %s ===\n", PathEscape(f.Path))
-	appendBlock(bw, "Status: %s\n\n", f.Status)
-	appendBlock(bw,
+	w.metaBlock("\n=== %s ===\n", PathEscape(f.Path))
+	w.metaBlock("Status: %s\n\n", f.Status)
+	w.metaBlock(
 		"Classification: BOUNDED_BODY\n"+
 			"EvidenceCompleteness: INCOMPLETE\n"+
 			"SuppressionReason: PATCH_BYTES_EXCEED_PER_FILE_BUDGET\n"+

@@ -100,6 +100,7 @@ func TestEvidenceBudget_RangeDeletedLargeFile_IsBounded(t *testing.T) {
 	d, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~2..HEAD~0", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -178,6 +179,7 @@ func TestEvidenceBudget_RangeLargeToSmall_StillBounded(t *testing.T) {
 	d, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~2..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -224,6 +226,7 @@ func TestEvidenceBudget_RangeHistoricalBlob_MissingStatusReported(t *testing.T) 
 	d, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~2..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)

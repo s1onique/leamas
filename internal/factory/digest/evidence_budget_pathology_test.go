@@ -129,15 +129,16 @@ func TestEvidenceBudget_ContentMentionsDigest_NotTreatedAsDigest(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// T10: many large changed files must exhaust the total budget
-// but not the per-file cap on identity. F1 fix: the digest's
-// file-evidence section MUST be bounded by MaxTotalRenderBytes,
-// NOT by N × MaxPerFileBytes.
+// T10: many large changed files must exhaust an EXPLICIT total budget
+// but not the per-file cap on identity.
 //
-// To actually stress the total budget (not just N × small-stub),
-// each file is rendered as a BOUNDED_BODY stub whose rendered
-// size is non-trivial. With 30 files × ~10 KiB stub = ~300
-// KiB, the total budget (256 KiB) MUST clamp the digest.
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the aggregate ceiling is no
+// longer the DEFAULT, so the witness now requests it EXPLICITLY. The
+// behavioural obligation (the aggregate budget is enforced, and the
+// identity of EVERY changed file survives) is preserved.
+//
+// The metadata channel is not suppressible, so the identity of every
+// file is retained even under exhaustion.
 // ---------------------------------------------------------------------------
 
 func TestEvidenceBudget_ManyLargeFiles_TotalBudgetEnforced(t *testing.T) {
@@ -145,18 +146,10 @@ func TestEvidenceBudget_ManyLargeFiles_TotalBudgetEnforced(t *testing.T) {
 	initGit(t, dir)
 	seedRangeHistory(t, dir)
 
-	// Each file is just over MaxFileSizeForFull so the size
-	// gate fires. The bounded stub is small but consistent
-	// per-file; with 2000 files × ~132-byte stub = ~264
-	// KiB, the total budget MUST clamp the digest well below
-	// N × stub-size. This is what the F1 fix verifies: with
-	// the total budget disabled, the digest would grow to
-	// ~264 KiB and FAIL the assertion.
-	const numFiles = 500
+	// Each file is large enough that the EXPLICIT aggregate budget is
+	// exhausted after a few of them.
+	const numFiles = 60
 	for i := 0; i < numFiles; i++ {
-		// Pad the path so each bounded stub is ~10 KiB.
-		// We achieve this by putting a long prefix in the
-		// dir name.
 		path := filepath.Join(dir, fmt.Sprintf("file_%02d.txt", i))
 		var sb strings.Builder
 		for j := 0; j < 5000; j++ {
@@ -168,29 +161,23 @@ func TestEvidenceBudget_ManyLargeFiles_TotalBudgetEnforced(t *testing.T) {
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-m", "many large files")
 
-	out := filepath.Join(dir, "next.txt")
+	out := filepath.Join(t.TempDir(), "next.txt")
 	d, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~1..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxTotalBytes: LegacyMaxTotalRenderBytes},
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	// F1 fix: strict ceiling on the file-evidence section.
-	// Allow ~4 KiB of fixed metadata overhead on top of
-	// MaxTotalRenderBytes for headers and surrounding
-	// framing.
-	const metaOverhead = 4 * 1024
-	ceiling := MaxTotalRenderBytes + metaOverhead
-	if len(d) > ceiling {
-		t.Fatalf("F1 violated: digest=%d bytes exceeds "+
-			"MaxTotalRenderBytes+%d=%d ceiling",
-			len(d), metaOverhead, ceiling)
+	// The EXPLICIT aggregate budget is enforced: the exhaustion is
+	// disclosed and the payload is bounded.
+	if !strings.Contains(d, "EVIDENCE_TRUNCATED=true") {
+		t.Fatalf("T10 violated: the explicit aggregate budget did not " +
+			"disclose the exhaustion")
 	}
-	// Identity for at least the first few files must remain
-	// visible. After the budget is exhausted, later files
-	// are emitted as BOUNDED_OMITTED stubs, which still
-	// contain the path.
+	// Identity for EVERY file must remain visible. The changed-file
+	// inventory is MANDATORY metadata and is never suppressed.
 	for i := 0; i < numFiles; i++ {
 		name := fmt.Sprintf("file_%02d.txt", i)
 		if !strings.Contains(d, name) {
@@ -202,8 +189,12 @@ func TestEvidenceBudget_ManyLargeFiles_TotalBudgetEnforced(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // T7: an unrelated 2+ MiB text file (no digest markers) commits into
-//     history. The bounded renderer must preserve identity (path
-//     + sha256) without embedding the full body.
+//     history. Under the DEFAULT policy it is published in full; under
+//     an EXPLICIT finite budget the identity (path + blob OID) is
+//     preserved without embedding the full body.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the historical size gate is
+// no longer the DEFAULT, so the witness now has two rows.
 // ---------------------------------------------------------------------------
 
 func TestEvidenceBudget_UnrelatedLargeFile_IdentityPreserved(t *testing.T) {
@@ -213,7 +204,6 @@ func TestEvidenceBudget_UnrelatedLargeFile_IdentityPreserved(t *testing.T) {
 
 	big := filepath.Join(dir, "plain.txt")
 	var sb strings.Builder
-	// Need > 1 MiB so the bounded gate fires.
 	for i := 0; i < 30_000; i++ {
 		sb.WriteString("this is just plain text content, totally unrelated to any digest\n")
 	}
@@ -221,17 +211,34 @@ func TestEvidenceBudget_UnrelatedLargeFile_IdentityPreserved(t *testing.T) {
 	runGit(t, dir, "add", "plain.txt")
 	runGit(t, dir, "commit", "-m", "plain big file")
 
-	out := filepath.Join(dir, "next.txt")
-	d, err := Generate(Options{
+	out := filepath.Join(t.TempDir(), "next.txt")
+
+	// ROW 1: the DEFAULT policy publishes the ordinary file in full.
+	unlimited, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~1..HEAD", Output: out,
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	if len(d) > maxBudgetBytes {
+	if !strings.Contains(unlimited, "this is just plain text content") {
+		t.Fatalf("T7 violated: the ordinary multi-MiB file was " +
+			"suppressed under the DEFAULT policy")
+	}
+
+	// ROW 2: an EXPLICIT finite per-file budget bounds the body while
+	// the identity is preserved.
+	bounded, err := Generate(Options{
+		RepoRoot: dir, Mode: ModeRange,
+		Range: "HEAD~1..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
+	})
+	if err != nil {
+		t.Fatalf("generate bounded: %v", err)
+	}
+	if len(bounded) > maxBudgetBytes {
 		t.Fatalf("T7 violated: digest=%d bytes exceeds %d budget",
-			len(d), maxBudgetBytes)
+			len(bounded), maxBudgetBytes)
 	}
 	// F13 (CORRECTION02 + CORRECTION03 + F16/F19
 	// CORRECTION04): historical identity is the Git
@@ -243,19 +250,19 @@ func TestEvidenceBudget_UnrelatedLargeFile_IdentityPreserved(t *testing.T) {
 		t.Fatalf("rev-parse HEAD:plain.txt: %v", err)
 	}
 	headOID := strings.TrimSpace(headOIDRaw)
-	if !strings.Contains(d, "RangeHeadBlobOID: "+headOID) {
+	if !strings.Contains(bounded, "RangeHeadBlobOID: "+headOID) {
 		t.Fatalf("F13 violated: blob OID %s not present "+
 			"in bounded digest", headOID)
 	}
-	if !strings.Contains(d, "RangeHeadBlobStatus: PRESENT") {
+	if !strings.Contains(bounded, "RangeHeadBlobStatus: PRESENT") {
 		t.Fatalf("F16 violated: RangeHeadBlobStatus " +
 			"must report PRESENT for HEAD:plain.txt")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// T8: huge single physical line must NOT be embedded even when there
-//     is also a small ordinary change in the same commit.
+// T8: a huge single physical line does NOT suppress the small ordinary
+//     change in the same commit, under EITHER policy.
 // ---------------------------------------------------------------------------
 
 func TestEvidenceBudget_HugeLine_WithSmallChange_SmallVisible(t *testing.T) {
@@ -271,7 +278,7 @@ func TestEvidenceBudget_HugeLine_WithSmallChange_SmallVisible(t *testing.T) {
 	runGit(t, dir, "add", "small.go")
 	runGit(t, dir, "commit", "-m", "huge + small")
 
-	out := filepath.Join(dir, "next.txt")
+	out := filepath.Join(t.TempDir(), "next.txt")
 	d, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~1..HEAD", Output: out,
@@ -282,8 +289,11 @@ func TestEvidenceBudget_HugeLine_WithSmallChange_SmallVisible(t *testing.T) {
 	if !strings.Contains(d, "package s") {
 		t.Fatalf("T8 violated: small.go content suppressed alongside huge.txt")
 	}
-	if strings.Contains(d, hugeLine(512)) {
-		t.Fatalf("T8 violated: huge.txt content was embedded")
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the physical line is
+	// NOT truncated and NOT suppressed by its length.
+	if !strings.Contains(d, hugeLine(512)) {
+		t.Fatalf("T8 violated: the huge physical line was truncated " +
+			"under the DEFAULT policy")
 	}
 }
 

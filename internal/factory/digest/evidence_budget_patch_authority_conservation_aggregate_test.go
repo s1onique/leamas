@@ -117,21 +117,21 @@ func TestPatchBudget_AggregateBudgetExceeded_Conserved(t *testing.T) {
 		if err != nil {
 			t.Fatalf("git diff %s: %v", name, err)
 		}
-		if len(patch) > MaxPerFileBytes {
+		if int64(len(patch)) > LegacyMaxPerFileBytes {
 			t.Fatalf("fixture setup: %s patch=%d bytes must fit "+
-				"MaxPerFileBytes=%d", name, len(patch),
-				MaxPerFileBytes)
+				"LegacyMaxPerFileBytes=%d", name, len(patch),
+				LegacyMaxPerFileBytes)
 		}
 		expectedPatches[name] = patch
 		aggregate += len(patch)
 	}
 	// PRECONDITION 2: the aggregate really does exceed the total
 	// render budget. Without this the witness proves nothing.
-	if aggregate <= MaxTotalRenderBytes {
+	if int64(aggregate) <= LegacyMaxTotalRenderBytes {
 		t.Fatalf("fixture setup: aggregate patch bytes=%d must "+
-			"EXCEED MaxTotalRenderBytes=%d for this witness to "+
+			"EXCEED LegacyMaxTotalRenderBytes=%d for this witness to "+
 			"establish real budget pressure",
-			aggregate, MaxTotalRenderBytes)
+			aggregate, LegacyMaxTotalRenderBytes)
 	}
 
 	d := patchBudgetRangeDigest(t, dir, "HEAD~1..HEAD")
@@ -139,7 +139,7 @@ func TestPatchBudget_AggregateBudgetExceeded_Conserved(t *testing.T) {
 	// POSTCONDITION 1: the bounded file-evidence section still
 	// respects the total render budget.
 	//
-	// SCOPE NOTE: MaxTotalRenderBytes bounds the FILE-EVIDENCE
+	// SCOPE NOTE: LegacyMaxTotalRenderBytes bounds the FILE-EVIDENCE
 	// SECTION, not the whole digest. The contract header, manifest,
 	// stats, review map, risk signals, range scope, patch hygiene,
 	// public-surface delta, dependency delta and lifecycle sections
@@ -151,11 +151,11 @@ func TestPatchBudget_AggregateBudgetExceeded_Conserved(t *testing.T) {
 	for _, s := range sections {
 		sectionBytes += len(s)
 	}
-	if sectionBytes > MaxTotalRenderBytes {
+	if int64(sectionBytes) > LegacyMaxTotalRenderBytes {
 		t.Fatalf("aggregate budget violated: the file-evidence "+
 			"sections total %d bytes and exceed the %d byte "+
 			"total budget ceiling",
-			sectionBytes, MaxTotalRenderBytes)
+			sectionBytes, LegacyMaxTotalRenderBytes)
 	}
 	// POSTCONDITION 2: at least one file WAS included, and its
 	// COMPLETE patch is published VERBATIM.

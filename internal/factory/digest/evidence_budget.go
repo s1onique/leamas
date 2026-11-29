@@ -1,33 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package digest: evidence_budget.go is the bounded evidence renderer
-// introduced by ACT-LEAMAS-TARGETED-DIGEST-RECURSIVE-EVIDENCE-GUARD01.
+// Package digest: evidence_budget.go holds the ARTIFACT IDENTITY
+// policy of the evidence renderer.
 //
-// The renderer enforces the recursive-evidence invariant:
+// # ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01
 //
-//	size(D[n+1]) must be bounded independently of size(D[n]).
+// The predecessor ACT installed a hardcoded aggregate ceiling
+// (256 KiB), a hardcoded per-file ceiling (64 KiB), a hardcoded
+// per-line ceiling (4 KiB) and a hardcoded blob-size gate (1 MiB).
+// Those ceilings suppressed LEGITIMATE ordinary source-code evidence.
 //
-// Every changed file is classified by classifyFileEvidence into one
-// of ClassNormal, ClassBoundedBody, ClassBoundedSelfOutput, or
-// ClassBoundedRecursive. Classification is content-aware; filename
-// alone is NEVER authoritative. The current Leamas digest artifact
-// is recognised by its canonical contract marker
-// (LEAMAS_TARGETED_DIGEST_CONTRACT_VERSION: 3) and the legacy
-// `# Targeted digest` heading. Path signal participates only as a
-// supporting heuristic, never alone.
+// THE CORRECTION:
 //
-// Budgets are deterministic and small:
+//	EVIDENCE_SIZE_POLICY      != ARTIFACT_IDENTITY_POLICY
+//	ORDINARY_TEXT_SIZE_ALONE_MUST_NOT_SUPPRESS_EVIDENCE
 //
-//	MaxPerFileBytes        =  64 KiB  per-file rendered budget
-//	MaxPerLineBytes        =   4 KiB  per physical line rendered budget
-//	MaxTotalRenderBytes    = 256 KiB  total rendered evidence budget
-//	MaxFileSizeForFull     =   1 MiB  threshold for "large file" gate
+// This file therefore holds ONLY the identity policy. The size policy
+// lives in evidence_budget_policy.go, and its DEFAULT is UNLIMITED.
 //
-// A file larger than MaxFileSizeForFull, a file with a physical
-// line longer than MaxPerLineBytes, or a file recognised as a
-// recursive digest artifact is always rendered via
-// ClassBoundedBody or ClassBoundedRecursive. The output path of
-// the digest itself is excluded via ClassBoundedSelfOutput.
+// Every changed file is classified by classifyFileEvidence into one of
+// ClassNormal, ClassBoundedSelfOutput, ClassBoundedDerivedDigest,
+// ClassBoundedRecursive or ClassHistoricalEvidenceUnavailable.
+//
+// Classification is CONTENT-AWARE; a filename alone is NEVER
+// authoritative, and a FILE SIZE alone is NEVER authoritative. The
+// current Leamas digest artifact is recognised by its canonical
+// contract marker (LEAMAS_TARGETED_DIGEST_CONTRACT_VERSION: 3) and the
+// legacy `# Targeted digest` heading.
+//
+// The output path of the digest itself is excluded via
+// ClassBoundedSelfOutput.
 package digest
 
 import (
@@ -37,36 +39,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-)
-
-// Budget constants for the bounded evidence renderer.
-//
-// These values are deliberate engineering choices, NOT closure
-// protocol invariants. They trade review fidelity (we lose the
-// body of pathological files) for boundable output size (we can
-// guarantee D_n size independence from D_{n-1}).
-const (
-	// MaxPerFileBytes is the maximum number of bytes the bounded
-	// renderer will emit per changed file. Files that exceed the
-	// "large" gate get a bounded representation well below this
-	// cap.
-	MaxPerFileBytes = 64 * 1024
-
-	// MaxPerLineBytes is the maximum physical line length the
-	// renderer will emit. Lines longer than this are split and
-	// tagged with a line-truncation marker.
-	MaxPerLineBytes = 4 * 1024
-
-	// MaxTotalRenderBytes is the cumulative ceiling for the
-	// rendered file-evidence section. Once exceeded, remaining
-	// files are emitted as identity-only stubs.
-	MaxTotalRenderBytes = 256 * 1024
-
-	// MaxFileSizeForFull is the file-size threshold above which
-	// a file is rendered via the bounded policy even when its
-	// content is ordinary text. 1 MiB matches the existing
-	// LargeFileThreshold constant in this package.
-	MaxFileSizeForFull int64 = 1024 * 1024
 )
 
 // EvidenceClass is the bounded-renderer classification of a
@@ -79,10 +51,13 @@ const (
 	// changes that pass every bounded-renderer gate.
 	ClassNormal EvidenceClass = "NORMAL"
 
-	// ClassBoundedBody: render an identity + bounded preview +
-	// suppression reason. Used for files that exceed
-	// MaxFileSizeForFull or contain a line longer than
-	// MaxPerLineBytes.
+	// ClassBoundedBody: the file's evidence was suppressed by an
+	// EXPLICIT budget (not by its size). The suppression reason is
+	// published alongside the identity.
+	//
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: this class is no
+	// longer produced by a SIZE gate. Ordinary text is never
+	// classified as BOUNDED_BODY merely because it is large.
 	ClassBoundedBody EvidenceClass = "BOUNDED_BODY"
 
 	// ClassBoundedSelfOutput: the file is the digest's own
@@ -162,9 +137,9 @@ type classifierInput struct {
 	bodyBytes []byte
 }
 
-// classifyFileEvidence classifies `in` according to the bounded
-// evidence renderer rules. The decision is deterministic and
-// content-aware; filename alone never overrides content.
+// classifyFileEvidence classifies `in` according to the ARTIFACT
+// IDENTITY policy. The decision is deterministic and content-aware;
+// neither a filename nor a FILE SIZE ever overrides content.
 //
 // Precedence (highest first):
 //
@@ -173,9 +148,14 @@ type classifierInput struct {
 //     exhibits structural recursion: BOUNDED_RECURSIVE
 //  3. Content matches digest artifact signatures (no
 //     structural recursion): BOUNDED_DERIVED_DIGEST
-//  4. File size > MaxFileSizeForFull OR a line longer than
-//     MaxPerLineBytes is observed in the prefix: BOUNDED_BODY
-//  5. Otherwise: NORMAL
+//  4. Otherwise: NORMAL
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the predecessor also
+// classified a file as BOUNDED_BODY when its size exceeded 1 MiB or
+// when it contained a physical line longer than 4 KiB. Those were
+// IMPLICIT ordinary-text suppressions and they are removed: ordinary
+// text is never classified as BOUNDED_BODY merely because of its size
+// or its line length.
 func classifyFileEvidence(in classifierInput) EvidenceClass {
 	if in.outputAbs != "" && in.fullPath != "" {
 		if pathsReferToSameFile(in.fullPath, in.outputAbs) {
@@ -187,12 +167,6 @@ func classifyFileEvidence(in classifierInput) EvidenceClass {
 			return ClassBoundedRecursive
 		}
 		return ClassBoundedDerivedDigest
-	}
-	if in.size > MaxFileSizeForFull {
-		return ClassBoundedBody
-	}
-	if hasPathologicalLine(in.rawPrefix) {
-		return ClassBoundedBody
 	}
 	return ClassNormal
 }
@@ -240,13 +214,18 @@ func isLeamasDigestArtifactContent(prefix string) bool {
 }
 
 // hasPathologicalLine returns true when any physical line in
-// `prefix` exceeds MaxPerLineBytes.
-func hasPathologicalLine(prefix string) bool {
+// `prefix` exceeds the given byte threshold.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: this helper is retained for
+// DIAGNOSTIC use only. A pathological line must NEVER truncate or
+// suppress admissible textual evidence, so the classifier does not
+// consult it.
+func hasPathologicalLine(prefix string, threshold int) bool {
 	if prefix == "" {
 		return false
 	}
 	for _, line := range strings.Split(prefix, "\n") {
-		if len(line) > MaxPerLineBytes {
+		if len(line) > threshold {
 			return true
 		}
 	}

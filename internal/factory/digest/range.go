@@ -37,6 +37,18 @@ func RenderRangeDigestWithResolved(repoRoot string, files []RangeFile,
 // section after the file evidence.
 func renderRangeDigestInternal(repoRoot string, files []RangeFile,
 	resolved *ResolvedMode, outputAbs string, evidencePaths []string) (string, error) {
+	return renderRangeDigestInternalBudget(repoRoot, files, resolved,
+		outputAbs, evidencePaths, DefaultEvidenceBudget())
+}
+
+// renderRangeDigestInternalBudget is the budget-aware variant of
+// renderRangeDigestInternal.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the effective evidence
+// budget policy is threaded through the range mode as well.
+func renderRangeDigestInternalBudget(repoRoot string, files []RangeFile,
+	resolved *ResolvedMode, outputAbs string, evidencePaths []string,
+	budget EvidenceBudget) (string, error) {
 	var sb strings.Builder
 
 	v := version.Get()
@@ -112,7 +124,7 @@ func renderRangeDigestInternal(repoRoot string, files []RangeFile,
 	}
 
 	fileEvidenceSection := renderRangeFileEvidenceBoundedWithRunner(
-		realGitRunner{}, repoRoot, files, resolved.Range, outputAbs)
+		realGitRunner{}, repoRoot, files, resolved.Range, outputAbs, budget)
 
 	// GATE_SUMMARY section - use the shared adapter for all digest modes.
 	// The resolved digest mode is threaded into the binding classifier so
@@ -179,6 +191,13 @@ func RenderDigestWithResolved(mode Mode, repoRoot string, files []ChangedFile, r
 // non-empty an EVIDENCE_OVERLAY section is appended after the
 // file evidence.
 func renderDigestWithResolvedInternal(mode Mode, repoRoot string, files []ChangedFile, resolved *ResolvedMode, explicit bool, outputAbs string, evidencePaths []string) (string, error) {
+	return renderDigestWithResolvedInternalBudget(mode, repoRoot, files,
+		resolved, explicit, outputAbs, evidencePaths, DefaultEvidenceBudget())
+}
+
+// renderDigestWithResolvedInternalBudget is the budget-aware variant of
+// renderDigestWithResolvedInternal.
+func renderDigestWithResolvedInternalBudget(mode Mode, repoRoot string, files []ChangedFile, resolved *ResolvedMode, explicit bool, outputAbs string, evidencePaths []string, budget EvidenceBudget) (string, error) {
 	var sb strings.Builder
 
 	v := version.Get()
@@ -240,7 +259,7 @@ func renderDigestWithResolvedInternal(mode Mode, repoRoot string, files []Change
 		dependencyDeltaSection = RenderDependencyDelta(delta)
 	}
 
-	fileEvidenceSection := renderChangedFilesAndDiffsBounded(repoRoot, files, outputAbs)
+	fileEvidenceSection := renderChangedFilesAndDiffsBounded(repoRoot, files, outputAbs, budget)
 
 	// GATE_SUMMARY section - use the shared adapter for all digest modes.
 	// The resolved digest mode is threaded into the binding classifier

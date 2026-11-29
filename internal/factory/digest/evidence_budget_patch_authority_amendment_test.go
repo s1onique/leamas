@@ -162,8 +162,8 @@ func patchBudgetItoa(n int) string { return strconv.Itoa(n) }
 // writing it, so a patch carrying one long changed line was silently
 // transformed while the digest reported the ORIGINAL PatchBytes.
 //
-// PRECONDITION: the complete unified patch fits MaxPerFileBytes but
-// contains a physical line longer than MaxPerLineBytes.
+// PRECONDITION: the complete unified patch fits LegacyMaxPerFileBytes but
+// contains a physical line longer than LegacyMaxPerLineBytes.
 //
 // POSTCONDITION: the rendered section contains the complete patch and
 // reports EvidenceCompleteness: COMPLETE.
@@ -172,7 +172,7 @@ func TestAmendment_A1_FittingPatchIsPublishedComplete(t *testing.T) {
 	initGit(t, dir)
 	seedRangeHistory(t, dir)
 
-	// A single changed line far longer than MaxPerLineBytes but
+	// A single changed line far longer than LegacyMaxPerLineBytes but
 	// short enough that the WHOLE patch still fits the per-file
 	// budget.
 	longLine := strings.Repeat("L", 20000)
@@ -189,9 +189,9 @@ func TestAmendment_A1_FittingPatchIsPublishedComplete(t *testing.T) {
 		t.Fatalf("git diff: %v", err)
 	}
 	// PRECONDITION: the patch fits the per-file budget...
-	if len(patchRaw) > MaxPerFileBytes {
+	if int64(len(patchRaw)) > LegacyMaxPerFileBytes {
 		t.Fatalf("fixture setup: patch=%d bytes must fit "+
-			"MaxPerFileBytes=%d", len(patchRaw), MaxPerFileBytes)
+			"LegacyMaxPerFileBytes=%d", len(patchRaw), LegacyMaxPerFileBytes)
 	}
 	// ...but contains a line longer than the per-line cap.
 	maxLine := 0
@@ -200,9 +200,9 @@ func TestAmendment_A1_FittingPatchIsPublishedComplete(t *testing.T) {
 			maxLine = len(line)
 		}
 	}
-	if maxLine <= MaxPerLineBytes {
+	if int64(maxLine) <= LegacyMaxPerLineBytes {
 		t.Fatalf("fixture setup: longest patch line=%d bytes must "+
-			"exceed MaxPerLineBytes=%d", maxLine, MaxPerLineBytes)
+			"exceed LegacyMaxPerLineBytes=%d", maxLine, LegacyMaxPerLineBytes)
 	}
 
 	d := patchBudgetRangeDigest(t, dir, "HEAD~1..HEAD")

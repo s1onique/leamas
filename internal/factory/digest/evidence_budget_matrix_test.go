@@ -79,8 +79,16 @@ func TestEvidenceBudget_RecognizedTargetedDigest_IsBounded(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// G3: An ordinary multi-megabyte text file (no digest markers) must
-//     still be bounded.
+// G3: An ordinary multi-megabyte text file (no digest markers) is NOT
+//     suppressed by its size under the DEFAULT policy.
+//
+// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the predecessor required the
+// file to be BOUNDED. That behaviour is now available only under an
+// EXPLICIT finite budget, so the witness is split: the DEFAULT must
+// publish the file in full, and the EXPLICIT budget must bound it.
+//
+// The behavioural obligation (an ordinary file never becomes a
+// generated-digest artifact) is preserved in both rows.
 // ---------------------------------------------------------------------------
 
 func TestEvidenceBudget_LargeOrdinaryTextFile_IsBounded(t *testing.T) {
@@ -90,7 +98,7 @@ func TestEvidenceBudget_LargeOrdinaryTextFile_IsBounded(t *testing.T) {
 
 	big := filepath.Join(dir, "big.txt")
 	var sb strings.Builder
-	// Need > 1 MiB so the bounded gate fires.
+	// Need > 1 MiB so the historical size gate would have fired.
 	for i := 0; i < 30_000; i++ {
 		sb.WriteString("this is a totally ordinary line of text used only for size, ")
 		sb.WriteString("it must not blow up the digest output\n")
@@ -100,26 +108,47 @@ func TestEvidenceBudget_LargeOrdinaryTextFile_IsBounded(t *testing.T) {
 	runGit(t, dir, "commit", "-m", "big ordinary text")
 
 	out := filepath.Join(dir, "next-targeted-digest.txt")
-	d, err := Generate(Options{
+
+	// ROW 1: the DEFAULT policy publishes the ordinary file in FULL.
+	unlimited, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~1..HEAD", Output: out,
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-
-	if len(d) > maxBudgetBytes {
-		t.Fatalf("G3 violated: digest=%d bytes exceeds %d byte budget",
-			len(d), maxBudgetBytes)
+	if strings.Contains(unlimited, "LARGE_FILE_EVIDENCE_BOUNDED") ||
+		strings.Contains(unlimited, "Classification: BOUNDED_BODY") {
+		t.Fatalf("G3 violated: an ordinary multi-MiB text file was " +
+			"suppressed by its size under the DEFAULT policy")
 	}
-	if !strings.Contains(d, "LARGE_FILE_EVIDENCE_BOUNDED") &&
-		!strings.Contains(d, "Classification: BOUNDED_BODY") {
+	if !strings.Contains(unlimited, "EvidenceCompleteness: COMPLETE") {
+		t.Fatalf("G3 violated: the ordinary multi-MiB text file was " +
+			"not published as complete evidence")
+	}
+
+	// ROW 2: an EXPLICIT finite per-file budget bounds the same file.
+	bounded, err := Generate(Options{
+		RepoRoot: dir, Mode: ModeRange,
+		Range: "HEAD~1..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
+	})
+	if err != nil {
+		t.Fatalf("generate bounded: %v", err)
+	}
+	if !strings.Contains(bounded, "LARGE_FILE_EVIDENCE_BOUNDED") &&
+		!strings.Contains(bounded, "Classification: BOUNDED_BODY") {
 		t.Fatalf("G3 violated: no bounded-evidence marker present")
+	}
+	if !strings.Contains(bounded, "EvidenceCompleteness: INCOMPLETE") {
+		t.Fatalf("G3 violated: the bounded file has no completeness " +
+			"disposition")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// G4: One multi-megabyte physical line must be bounded.
+// G4: One multi-megabyte physical line is NOT truncated under the
+//     DEFAULT policy, and is bounded under an EXPLICIT budget.
 // ---------------------------------------------------------------------------
 
 func TestEvidenceBudget_HugeSingleLine_IsBounded(t *testing.T) {
@@ -134,20 +163,38 @@ func TestEvidenceBudget_HugeSingleLine_IsBounded(t *testing.T) {
 	runGit(t, dir, "commit", "-m", "huge single line")
 
 	out := filepath.Join(dir, "next-targeted-digest.txt")
-	d, err := Generate(Options{
+
+	// ROW 1: the DEFAULT policy preserves the physical line.
+	unlimited, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
 		Range: "HEAD~1..HEAD", Output: out,
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
+	if !strings.Contains(unlimited, content[:1024]) {
+		t.Fatalf("G4 violated: the huge physical line was truncated " +
+			"under the DEFAULT policy")
+	}
+	if strings.Contains(unlimited, "[truncated: line=") {
+		t.Fatalf("G4 violated: the digest reports a line truncation")
+	}
 
-	if strings.Contains(d, content[:1024]) {
+	// ROW 2: an EXPLICIT finite per-file budget bounds the same file.
+	bounded, err := Generate(Options{
+		RepoRoot: dir, Mode: ModeRange,
+		Range: "HEAD~1..HEAD", Output: out,
+		Budget: EvidenceBudget{MaxFileBytes: LegacyMaxPerFileBytes},
+	})
+	if err != nil {
+		t.Fatalf("generate bounded: %v", err)
+	}
+	if strings.Contains(bounded, content[:1024]) {
 		t.Fatalf("G4 violated: huge-line content was embedded into digest")
 	}
-	if len(d) > maxBudgetBytes {
-		t.Fatalf("G4 violated: digest=%d bytes exceeds %d byte budget",
-			len(d), maxBudgetBytes)
+	if !strings.Contains(bounded, "EvidenceCompleteness: INCOMPLETE") {
+		t.Fatalf("G4 violated: the bounded file has no completeness " +
+			"disposition")
 	}
 }
 

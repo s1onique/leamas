@@ -105,9 +105,9 @@ func TestAmendment_A3_RenameBaseBlobIsThePreimage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git diff: %v", err)
 	}
-	if len(patchRaw) <= MaxPerFileBytes {
+	if int64(len(patchRaw)) <= LegacyMaxPerFileBytes {
 		t.Fatalf("fixture setup: patch=%d bytes must EXCEED "+
-			"MaxPerFileBytes=%d", len(patchRaw), MaxPerFileBytes)
+			"LegacyMaxPerFileBytes=%d", len(patchRaw), LegacyMaxPerFileBytes)
 	}
 
 	d := patchBudgetRangeDigest(t, dir, "HEAD~1..HEAD")

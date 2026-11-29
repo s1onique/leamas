@@ -356,6 +356,120 @@ small enough file set, full enough context
 
 A digest with incomplete files is worse than no digest, because it creates false confidence during review.
 
+## Evidence Budget Contract
+
+**ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01**
+
+Since this correction, digest evidence publication is **unlimited by default**.
+
+Finite evidence budgets are **optional**.
+
+**Generated digest artifact exclusion remains mandatory.**
+
+### Policy publication
+
+The effective policy is published inside the file-evidence section, before the
+changed-file inventory:
+
+```text
+## Evidence budget policy
+EvidenceBudgetPolicy:
+  MaxTotalBytes: UNLIMITED
+  MaxFileBytes: UNLIMITED
+```
+
+For a finite policy:
+
+```text
+## Evidence budget policy
+EvidenceBudgetPolicy:
+  MaxTotalBytes: 4194304
+  MaxFileBytes: UNLIMITED
+```
+
+The published values are the **CONFIGURED** limits. They never state the
+**MEASURED** evidence size.
+
+### Budget semantics
+
+| Value | Meaning |
+|---|---|
+| `0` | Unlimited |
+| positive | Explicit finite budget in bytes |
+| negative | Invalid configuration (rejected before evidence generation) |
+
+The two budgets are **independent**:
+
+* `MaxTotalBytes` bounds the aggregate rendered evidence **payload** bytes.
+* `MaxFileBytes` bounds the per-file rendered evidence **payload** bytes.
+
+A payload block is written in full or not at all. A partial patch is never
+published next to a completeness claim.
+
+### Metadata is never suppressible
+
+The changed-file inventory, the per-file identity blocks, the completeness
+dispositions and the omission record are MANDATORY metadata. They are never
+counted against the payload budget and are never suppressed by it. Every
+discovered changed file therefore appears in the inventory exactly once, even
+under an arbitrarily small finite budget.
+
+A finite evidence budget is therefore **not** a hard maximum on the complete
+serialized digest.
+
+### Completeness dispositions
+
+| Disposition | Meaning |
+|---|---|
+| `EvidenceCompleteness: COMPLETE` | The file's evidence was published in full. |
+| `EvidenceCompleteness: INCOMPLETE` | The evidence was suppressed by an EXPLICIT budget. A `SuppressionReason` names the budget. |
+| `EvidenceCompleteness: UNAVAILABLE` | The evidence could not be acquired (for example the historical comparison was unavailable). |
+
+Suppression reasons:
+
+| Reason | Meaning |
+|---|---|
+| `PAYLOAD_BYTES_EXCEED_PER_FILE_BUDGET` | The file's payload exceeded the explicit per-file budget. |
+| `PAYLOAD_BYTES_EXCEED_TOTAL_BUDGET` | The file's payload did not fit the explicit aggregate budget. |
+| `PATCH_BYTES_EXCEED_PER_FILE_BUDGET` | The range-mode patch exceeded the explicit per-file budget. |
+| `COMPARISON_ENDPOINTS_UNAVAILABLE` | The historical comparison endpoints could not be resolved. |
+
+An artifact exclusion is never described as a budget exhaustion, and a budget
+omission is never described as an artifact exclusion.
+
+### Artifact identity is not a size policy
+
+The following content-aware exclusions remain in force regardless of the
+effective budget:
+
+```text
+BOUNDED_SELF_OUTPUT
+BOUNDED_DERIVED_DIGEST
+BOUNDED_RECURSIVE
+```
+
+Neither a filename nor a file size alone classifies ordinary source text as a
+generated digest artifact. The size of the underlying source blob never
+decides whether a textual patch is included.
+
+### Contract version
+
+The contract version is **unchanged** at `3`.
+
+Reason: the correction adds an additive, self-describing policy block inside
+the already-hashed file-evidence section. No header field is added, removed,
+renamed or reordered, no `CHANGESET_*` / `REVIEW_MAP` / `RISK_SIGNALS` /
+`PATCH_HYGIENE` / `EVIDENCE_HASHES` / `GATE_SUMMARY` /
+`PUBLIC_SURFACE_DELTA` / `DEPENDENCY_DELTA` section is added, removed or
+renamed, and the hash-scope identifier therefore remains valid
+(`normalized_digest_v3_sections`). A v3 consumer that splits the digest on
+`=`-and-newline boundaries parses the fields v3 promised and ignores the new
+policy block.
+
+The DEFAULT EVIDENCE BEHAVIOUR changed (evidence is no longer suppressed by
+size), but the digest SHAPE did not: the same sections, in the same order,
+with the same field names.
+
 ## Implementation
 
 - **Source**: `internal/factory/digest/contract.go` (contract constants)

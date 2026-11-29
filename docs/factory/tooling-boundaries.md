@@ -96,6 +96,14 @@ leamas factory digest --staged --output build/staged-digest.txt
 
 The Bash wrapper `scripts/make_targeted_digest.sh` is a tiny glue script that delegates to `leamas factory digest`.
 
+Since `ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01` the digest publishes evidence
+**without an implicit size ceiling**. A finite evidence budget is opt-in:
+
+```bash
+leamas factory digest --dirty --output build/digest.txt
+leamas factory digest --dirty --output build/digest.txt --max-total-bytes=4194304
+```
+
 ## References
 
 - [ACT-LEAMAS-FACTORY-GO-VERIFIERS01](../close-reports/ACT-LEAMAS-FACTORY-GO-VERIFIERS01.md)

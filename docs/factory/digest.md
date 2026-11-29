@@ -1,10 +1,63 @@
 # Factory: Targeted Digest
 
-**ACT**: ACT-LEAMAS-FACTORY-GO-DIGEST01, ACT-LEAMAS-FACTORY-DIGEST-SMART-DEFAULTS01
+**ACT**: ACT-LEAMAS-FACTORY-GO-DIGEST01, ACT-LEAMAS-FACTORY-DIGEST-SMART-DEFAULTS01,
+ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01
 
 ## Overview
 
 The targeted digest is a reviewable artifact of repository changes, suitable for agent-assisted review workflows. It provides a structured view of what has changed in a Git repository.
+
+## Evidence Budget
+
+Since ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01, digest evidence publication is
+**unlimited by default**.
+
+Finite evidence budgets are **optional**. They are requested explicitly:
+
+```bash
+# Unlimited (the default): every eligible patch is published in full
+leamas factory digest
+
+# Explicit aggregate budget of 4 MiB
+leamas factory digest --max-total-bytes=4194304
+
+# Explicit aggregate budget of 256 KiB and per-file budget of 64 KiB
+# (the historical ceilings, now opt-in)
+leamas factory digest \
+  --max-total-bytes=262144 \
+  --max-file-bytes=65536
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--max-total-bytes` | `0` | Aggregate budget for rendered evidence payload bytes. `0` means unlimited. |
+| `--max-file-bytes` | `0` | Per-file budget for rendered evidence payload bytes. `0` means unlimited. |
+
+A negative, malformed or overflowing value is **rejected** before any evidence
+is generated.
+
+The effective policy is published in the digest itself:
+
+```text
+## Evidence budget policy
+EvidenceBudgetPolicy:
+  MaxTotalBytes: UNLIMITED
+  MaxFileBytes: UNLIMITED
+```
+
+Two budgets are independent: a finite per-file budget with an unlimited
+aggregate budget suppresses only the oversized files, and a finite aggregate
+budget with an unlimited per-file budget suppresses whole files once the
+aggregate payload budget is spent.
+
+**Generated digest artifact exclusion remains mandatory.** A previous
+generation of a Leamas digest is recognised by its content signature and its
+body is never embedded, regardless of the effective budget. Recursive
+amplification is therefore impossible under any budget.
+
+A finite evidence budget is **not** a hard maximum on the complete serialized
+digest: the mandatory inventory, identity, completeness and omission metadata
+is never suppressible.
 
 ## Command
 

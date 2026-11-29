@@ -37,6 +37,14 @@ type Options struct {
 	// rootspec by the ValidateEvidenceRoots pre-flight; a
 	// failure there aborts digest generation.
 	EvidencePaths []string
+
+	// Budget is the effective evidence budget policy.
+	//
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the DEFAULT is
+	// UNLIMITED (the zero value of EvidenceBudget). A finite
+	// budget is only ever used when the caller explicitly asks
+	// for one via --max-total-bytes / --max-file-bytes.
+	Budget EvidenceBudget
 }
 
 // Generate creates a targeted digest and returns it as a string.
@@ -48,6 +56,14 @@ func Generate(opts Options) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("failed to detect repo root: %w", err)
 		}
+	}
+
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the budget is validated
+	// BEFORE any evidence is generated. A negative budget is an invalid
+	// configuration and is refused.
+	budget := opts.Budget
+	if err := budget.Validate(); err != nil {
+		return "", err
 	}
 
 	mode := opts.Mode
@@ -73,9 +89,9 @@ func Generate(opts Options) (string, error) {
 			if err != nil {
 				return "", fmt.Errorf("failed to get dirty files: %w", err)
 			}
-			return renderDigestWithResolvedInternal(ModeDirty, repoRoot, files, resolved, false,
+			return renderDigestWithResolvedInternalBudget(ModeDirty, repoRoot, files, resolved, false,
 				resolveAbsoluteOutputPath(opts.Output, repoRoot),
-				opts.EvidencePaths)
+				opts.EvidencePaths, budget)
 		}
 
 		// Clean working tree: the authoritative range must come
@@ -90,9 +106,9 @@ func Generate(opts Options) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("failed to get range files: %w", err)
 		}
-		return renderRangeDigestInternal(repoRoot, files, resolved,
+		return renderRangeDigestInternalBudget(repoRoot, files, resolved,
 			resolveAbsoluteOutputPath(opts.Output, repoRoot),
-			opts.EvidencePaths)
+			opts.EvidencePaths, budget)
 	}
 
 	// Handle explicit modes
@@ -102,17 +118,17 @@ func Generate(opts Options) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("failed to get dirty files: %w", err)
 		}
-		return renderDigestInternal(mode, repoRoot, files,
+		return renderDigestInternalWithBudget(mode, repoRoot, files,
 			resolveAbsoluteOutputPath(opts.Output, repoRoot),
-			opts.EvidencePaths)
+			opts.EvidencePaths, budget)
 	case ModeStaged:
 		files, err := GetStagedFiles(repoRoot)
 		if err != nil {
 			return "", fmt.Errorf("failed to get staged files: %w", err)
 		}
-		return renderDigestInternal(mode, repoRoot, files,
+		return renderDigestInternalWithBudget(mode, repoRoot, files,
 			resolveAbsoluteOutputPath(opts.Output, repoRoot),
-			opts.EvidencePaths)
+			opts.EvidencePaths, budget)
 	case ModeRange:
 		if opts.Range == "" {
 			return "", fmt.Errorf("ModeRange requires --range option")
@@ -128,9 +144,9 @@ func Generate(opts Options) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("failed to classify explicit range: %w", err)
 		}
-		return renderRangeDigestInternal(repoRoot, files, resolved,
+		return renderRangeDigestInternalBudget(repoRoot, files, resolved,
 			resolveAbsoluteOutputPath(opts.Output, repoRoot),
-			opts.EvidencePaths)
+			opts.EvidencePaths, budget)
 	default:
 		return "", fmt.Errorf("unsupported mode: %s", mode)
 	}
@@ -215,22 +231,7 @@ type renderDigestInput struct {
 	files         []ChangedFile
 	outputAbs     string
 	evidencePaths []string
-}
-
-// renderDigestInternal is the private output-aware variant.
-// `outputAbs` is the canonicalised absolute path of the digest's
-// own output file (empty when unknown). It is threaded through to
-// the bounded evidence renderer so the digest cannot ingest
-// itself or amplify recursively.
-func renderDigestInternal(mode Mode, repoRoot string, files []ChangedFile,
-	outputAbs string, evidencePaths []string) (string, error) {
-	return renderDigestInternalV2(renderDigestInput{
-		mode:          mode,
-		repoRoot:      repoRoot,
-		files:         files,
-		outputAbs:     outputAbs,
-		evidencePaths: evidencePaths,
-	})
+	budget        EvidenceBudget
 }
 
 // renderDigestInternalV2 is the canonical internal entry point.
@@ -321,7 +322,7 @@ func renderDigestInternalV2(in renderDigestInput) (string, error) {
 	// digest. The resolved output path is threaded through so the
 	// digest's own output is excluded from file evidence.
 	fileEvidenceSection := renderChangedFilesAndDiffsBounded(
-		repoRoot, files, outputAbs)
+		repoRoot, files, outputAbs, in.budget)
 
 	// GATE_SUMMARY section - compute before writing to include in evidence hashes
 	// Use the shared adapter for all digest modes. The resolved

@@ -30,7 +30,7 @@ import (
 )
 
 // patchBudgetLargeSourceBody returns a source body whose byte size
-// comfortably exceeds MaxPerFileBytes (the per-file evidence budget)
+// comfortably exceeds LegacyMaxPerFileBytes (the per-file evidence budget)
 // while remaining ordinary text.
 func patchBudgetLargeSourceBody(t *testing.T) string {
 	t.Helper()
@@ -39,9 +39,9 @@ func patchBudgetLargeSourceBody(t *testing.T) string {
 		sb.WriteString("ordinary source line for the large file body\n")
 	}
 	body := sb.String()
-	if int64(len(body)) <= MaxPerFileBytes {
+	if int64(len(body)) <= LegacyMaxPerFileBytes {
 		t.Fatalf("fixture setup: body=%d bytes must exceed "+
-			"MaxPerFileBytes=%d", len(body), MaxPerFileBytes)
+			"LegacyMaxPerFileBytes=%d", len(body), LegacyMaxPerFileBytes)
 	}
 	return body
 }
@@ -55,17 +55,26 @@ func patchBudgetLargeSourceBody(t *testing.T) string {
 // therefore carries the REDACTION_POLICY metadata.
 func patchBudgetRangeDigest(t *testing.T, dir, revRange string) string {
 	t.Helper()
+	// ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01: the historical
+	// per-file and aggregate ceilings are no longer the DEFAULT.
+	// These predecessor witnesses exercise the BOUNDED behaviour,
+	// so they now request the historical policy EXPLICITLY. The
+	// behavioural obligation is preserved; only its trigger changed.
+	budget := EvidenceBudget{
+		MaxTotalBytes: LegacyMaxTotalRenderBytes,
+		MaxFileBytes:  LegacyMaxPerFileBytes,
+	}
 	out := filepath.Join(t.TempDir(), "next-targeted-digest.txt")
 	content, err := Generate(Options{
 		RepoRoot: dir, Mode: ModeRange,
-		Range: revRange, Output: out,
+		Range: revRange, Output: out, Budget: budget,
 	})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 	if _, err := WriteWithWarnings(Options{
 		RepoRoot: dir, Mode: ModeRange,
-		Range: revRange, Output: out,
+		Range: revRange, Output: out, Budget: budget,
 	}, content); err != nil {
 		t.Fatalf("write with warnings: %v", err)
 	}
@@ -125,9 +134,9 @@ func TestPatchBudget_LargeSourceTinyPatch_IsIncluded(t *testing.T) {
 		t.Fatalf("git diff: %v", err)
 	}
 	patchBytes := len(patchRaw)
-	if patchBytes > MaxPerFileBytes {
+	if int64(patchBytes) > LegacyMaxPerFileBytes {
 		t.Fatalf("fixture setup: patch=%d bytes must fit "+
-			"MaxPerFileBytes=%d", patchBytes, MaxPerFileBytes)
+			"LegacyMaxPerFileBytes=%d", patchBytes, LegacyMaxPerFileBytes)
 	}
 
 	d := patchBudgetRangeDigest(t, dir, "HEAD~1..HEAD")
@@ -153,7 +162,7 @@ func TestPatchBudget_LargeSourceTinyPatch_IsIncluded(t *testing.T) {
 		t.Fatalf("patch budget authority violated: the actual "+
 			"unified patch (%d bytes) was NOT embedded even though "+
 			"it fits the per-file budget of %d bytes. Digest "+
-			"excerpt:\n%s", patchBytes, MaxPerFileBytes,
+			"excerpt:\n%s", patchBytes, LegacyMaxPerFileBytes,
 			patchBudgetExcerpt(d))
 	}
 	// The blob-size-driven suppression must be gone.

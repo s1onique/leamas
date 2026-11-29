@@ -1,126 +1,73 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package digest: evidence_budget_render_render.go contains the
-// full-section renderers that walk a list of changed files.
+// dirty/staged file-evidence renderer.
+//
+// # ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01
+//
+// The renderer separates MANDATORY METADATA from EVIDENCE PAYLOAD:
+//
+//   - the changed-file INVENTORY, the per-file identity blocks, the
+//     completeness dispositions and the omission record are metadata.
+//     They are NEVER suppressed by a budget, so the inventory is
+//     conserved even when the payload budget is exhausted;
+//   - the patch bodies and the untracked file contents are PAYLOAD.
+//     They are counted against the effective budget.
+//
+// Ordinary textual evidence is NEVER suppressed by size alone: a large
+// file, a long physical line or a large underlying blob does not make
+// the evidence ineligible. Only an EXPLICIT finite budget suppresses
+// payload, and the suppression is disclosed.
 //
 // The companion files are:
-//   - evidence_budget.go               (policy, classifier)
-//   - evidence_budget_render.go        (boundedWriter, boundedFileBlock)
-//   - evidence_budget_render_helpers.go (range-stat, line truncation)
-//
-// This file contains:
-//   - renderChangedFilesAndDiffsBounded
-//   - renderRangeFileEvidenceBoundedWithRunner
-//
-// F10/F11/F12 (CORRECTION02): consumers reserve a tail
-// budget (reserveTail) and a per-file marker budget
-// (reservePerFileMarker) so the bounded-writer can always
-// emit a closure record and a truncation marker, even when
-// the total budget is exhausted.
+//   - evidence_budget_policy.go     (the EvidenceBudget policy authority)
+//   - evidence_budget_render.go     (budgetWriter, artifact dispositions)
 package digest
 
 import (
-	"os"
+	"fmt"
 	"path/filepath"
+	"strings"
 )
 
-// renderChangedFilesAndDiffsBounded is the bounded-policy
-// replacement for RenderChangedFilesAndDiffs.
+// renderChangedFilesAndDiffsBounded renders the changed-file inventory
+// and the diff evidence for the dirty/staged modes under the given
+// budget policy.
 func renderChangedFilesAndDiffsBounded(
 	repoRoot string, files []ChangedFile, outputAbs string,
+	budget EvidenceBudget,
 ) string {
-	bw := newBoundedWriter(MaxTotalRenderBytes, MaxPerFileBytes)
-	bw.reserveTail(terminationRecordBudget)
-	bw.reservePerFileMarker(perFileMarkerBudget)
-	bw.beginFile()
+	w := newBudgetWriter(budget)
 
-	appendBlock(bw, "## Changed files\n")
+	w.meta(RenderEvidenceBudgetPolicy(budget))
+	w.meta("## Changed files\n")
 	if len(files) == 0 {
-		appendBlock(bw, "No changed files found.\n")
+		w.meta("No changed files found.\n")
 	} else {
 		for _, f := range files {
-			kindStr := string(f.Kind)
-			if f.Untracked {
-				kindStr = StatusUntracked
-			}
-			escapedPath := PathEscape(f.Path)
-			if f.Tracked {
-				stagedStr := "no"
-				if f.StagedPresent {
-					stagedStr = "yes"
-				}
-				unstagedStr := "no"
-				if f.UnstagedPresent {
-					unstagedStr = "yes"
-				}
-				if f.OldPath != "" && f.OldPath != f.Path {
-					appendBlock(bw, "%s  [tracked, kind: %s, "+
-						"staged present: %s, "+
-						"unstaged present: %s, "+
-						"old path: %s]\n",
-						escapedPath, kindStr,
-						stagedStr, unstagedStr,
-						PathEscape(f.OldPath))
-				} else {
-					appendBlock(bw, "%s  [tracked, kind: %s, "+
-						"staged present: %s, "+
-						"unstaged present: %s]\n",
-						escapedPath, kindStr,
-						stagedStr, unstagedStr)
-				}
-			} else {
-				appendBlock(bw, "%s  [untracked, staged present: "+
-					"no, unstaged present: yes]\n",
-					escapedPath)
-			}
+			w.meta(changedFileInventoryLine(f))
 		}
 	}
-	appendBlock(bw, "\n")
+	w.meta("\n")
 
-	appendBlock(bw, "## Diffs\n")
+	w.meta("## Diffs\n")
 	if len(files) == 0 {
-		appendBlock(bw, "No diffs to show.\n")
-		return bw.String()
+		w.meta("No diffs to show.\n")
+		return w.String()
 	}
 
-	var omitted []string
 	for _, f := range files {
-		if bw.Exhausted() {
-			omitted = append(omitted, f.Path)
-			continue
-		}
+		w.beginFile()
 
-		fullPath := filepath.Join(repoRoot, f.Path)
-
-		var size int64
-		if info, err := os.Stat(fullPath); err == nil {
-			size = info.Size()
-		}
-		prefix, body, ok := loadClassifierData(fullPath)
-		class := classifyFileEvidence(classifierInput{
-			repoRoot:  repoRoot,
-			relPath:   f.Path,
-			fullPath:  fullPath,
-			size:      size,
-			rawPrefix: prefix,
-			outputAbs: outputAbs,
-			bodyBytes: body,
-		})
-		if !ok && size > 0 && size > MaxFileSizeForFull {
-			class = ClassBoundedBody
-		}
-
+		class, size := classifyWorktreeFile(repoRoot, f.Path, outputAbs)
 		if class != ClassNormal {
-			boundedFileBlock(bw, repoRoot, f.Path, outputAbs)
+			// Artifact IDENTITY policy: the body is excluded
+			// regardless of the effective budget.
+			renderArtifactDisposition(w, repoRoot, f.Path, class, size)
 			continue
 		}
 
-		appendBlock(bw, "\n=== %s ===\n", PathEscape(f.Path))
-
-		if bw.Exhausted() {
-			omitted = append(omitted, f.Path)
-			continue
-		}
+		w.metaBlock("\n=== %s ===\n", PathEscape(f.Path))
 		if f.Tracked {
 			stagedStr := "yes"
 			if !f.StagedPresent {
@@ -130,68 +77,119 @@ func renderChangedFilesAndDiffsBounded(
 			if !f.UnstagedPresent {
 				unstagedStr = "no"
 			}
-			appendBlock(bw, "Metadata: tracked, staged present: "+
+			w.metaBlock("Metadata: tracked, staged present: "+
 				"%s, unstaged present: %s\n",
 				stagedStr, unstagedStr)
-		}
-		appendBlock(bw, "\n")
-
-		if f.Untracked {
-			appendBlock(bw, "--- untracked file content ---\n")
-			content, isBinary := ReadFileFull(fullPath)
-			if isBinary {
-				appendBlock(bw, "(binary file)\n")
-				continue
-			}
-			bw.beginFile()
-			body := truncateLongLines(content)
-			n, perFileCapped := bw.appendFileString(body)
-			_ = n
-			if perFileCapped {
-				bw.markPerFileMarkerReserved()
-				appendBlock(bw, "\n[per-file body cap hit: %d bytes]\n",
-					MaxPerFileBytes)
-			}
 		} else {
-			if f.StagedPresent {
-				appendBlock(bw, "--- staged diff ---\n")
-				diff, err := RunGit(repoRoot, []string{
-					"diff", "--cached", "--", f.Path})
-				if err == nil && diff != "" {
-					bw.beginFile()
-					body := truncateLongLines(diff)
-					n, perFileCapped := bw.appendFileString(body)
-					_ = n
-					if perFileCapped {
-						bw.markPerFileMarkerReserved()
-						appendBlock(bw, "\n[per-file body cap hit: %d bytes]\n",
-							MaxPerFileBytes)
-					}
-				} else if err != nil {
-					appendBlock(bw, "(staged diff unavailable: %v)\n", err)
-				}
-			}
-			if f.UnstagedPresent {
-				appendBlock(bw, "--- unstaged diff ---\n")
-				diff, err := RunGit(repoRoot, []string{
-					"diff", "--", f.Path})
-				if err == nil && diff != "" {
-					bw.beginFile()
-					body := truncateLongLines(diff)
-					n, perFileCapped := bw.appendFileString(body)
-					_ = n
-					if perFileCapped {
-						bw.markPerFileMarkerReserved()
-						appendBlock(bw, "\n[per-file body cap hit: %d bytes]\n",
-							MaxPerFileBytes)
-					}
-				} else if err != nil {
-					appendBlock(bw, "(unstaged diff unavailable: %v)\n", err)
-				}
-			}
+			w.meta("Metadata: untracked, staged present: no, " +
+				"unstaged present: yes\n")
 		}
+		w.meta("\n")
+
+		payload, ok := dirtyStagedPayload(repoRoot, f)
+		if !ok {
+			w.meta("EvidenceCompleteness: UNAVAILABLE\n")
+			continue
+		}
+		if payload == "" {
+			w.meta("(no diff available)\n")
+			w.meta("EvidenceCompleteness: COMPLETE\n")
+			continue
+		}
+		if !w.payload(payload) {
+			// The payload did not fit the effective budget. The
+			// evidence is suppressed EXPLICITLY and truthfully; no
+			// partial body is published.
+			w.metaBlock(
+				"EvidenceCompleteness: INCOMPLETE\n"+
+					"SuppressionReason: %s\n",
+				w.payloadSuppressionReason(len(payload)))
+			continue
+		}
+		w.meta("EvidenceCompleteness: COMPLETE\n")
 	}
 
-	emitOmissionRecord(bw, omitted, "TOTAL_RENDER_BUDGET")
-	return bw.String()
+	return w.String()
 }
+
+// changedFileInventoryLine renders one changed-file inventory record.
+//
+// The inventory is MANDATORY metadata: it names every discovered
+// changed file exactly once, with its change status.
+func changedFileInventoryLine(f ChangedFile) string {
+	kindStr := string(f.Kind)
+	if f.Untracked {
+		kindStr = StatusUntracked
+	}
+	escapedPath := PathEscape(f.Path)
+	if f.Tracked {
+		stagedStr := "no"
+		if f.StagedPresent {
+			stagedStr = "yes"
+		}
+		unstagedStr := "no"
+		if f.UnstagedPresent {
+			unstagedStr = "yes"
+		}
+		if f.OldPath != "" && f.OldPath != f.Path {
+			return fmt.Sprintf(
+				"%s  [tracked, kind: %s, staged present: %s, "+
+					"unstaged present: %s, old path: %s]\n",
+				escapedPath, kindStr, stagedStr, unstagedStr,
+				PathEscape(f.OldPath))
+		}
+		return fmt.Sprintf(
+			"%s  [tracked, kind: %s, staged present: %s, "+
+				"unstaged present: %s]\n",
+			escapedPath, kindStr, stagedStr, unstagedStr)
+	}
+	return fmt.Sprintf(
+		"%s  [untracked, staged present: no, unstaged present: yes]\n",
+		escapedPath)
+}
+
+// dirtyStagedPayload returns the evidence payload of one changed file
+// in the dirty/staged modes.
+//
+// The payload is the COMPLETE body: no physical line is truncated and
+// no size gate is applied. The second return value is false when the
+// evidence could not be acquired at all.
+func dirtyStagedPayload(repoRoot string, f ChangedFile) (string, bool) {
+	fullPath := filepath.Join(repoRoot, f.Path)
+	if f.Untracked {
+		content, isBinary := ReadFileFull(fullPath)
+		if isBinary {
+			return "(binary file)\n", true
+		}
+		return "--- untracked file content ---\n" + content, true
+	}
+	var sb strings.Builder
+	if f.StagedPresent {
+		diff, err := RunGit(repoRoot, []string{
+			"diff", "--cached", "--", f.Path})
+		if err != nil {
+			return "", false
+		}
+		if diff != "" {
+			sb.WriteString("--- staged diff ---\n" + diff)
+		}
+	}
+	if f.UnstagedPresent {
+		diff, err := RunGit(repoRoot, []string{
+			"diff", "--", f.Path})
+		if err != nil {
+			return "", false
+		}
+		if diff != "" {
+			sb.WriteString("--- unstaged diff ---\n" + diff)
+		}
+	}
+	return sb.String(), true
+}
+
+// suppressionReasonFor names the budget that suppressed the payload.
+//
+// The reason distinguishes an EXPLICIT aggregate exhaustion from an
+// EXPLICIT per-file exhaustion. It never describes an artifact
+// exclusion as a budget exhaustion, and never describes a budget
+// omission as an artifact exclusion.
