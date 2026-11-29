@@ -236,7 +236,7 @@ them. They are reported as NOT RUN, never as PASS.
 ## BINARY_SHA256
 
 ```text
-bb2ce863796a0f37d1457e91893e21d26fe6c0bfce8749d68cc709f6df863290  bin/leamas
+098f55ad82d20b1ced8521d7184f27e4abae92b05adad95bd12d793f6c49e193  bin/leamas
 ```
 
 ## INSTALLATION_STATUS
