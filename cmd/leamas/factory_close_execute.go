@@ -272,7 +272,6 @@ func RunFactoryCloseExecute(args []string, stdout, stderr io.Writer) int {
 	})
 }
 
-
 // executeEmit renders the result envelope and returns the
 // correct exit code. JSON mode emits exactly one document on
 // stdout; non-JSON mode emits a short summary on stdout and a

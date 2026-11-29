@@ -10,11 +10,11 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/s1onique/leamas/internal/execution/exectest"
 	"github.com/s1onique/leamas/internal/factory/digest"
 )
 
@@ -170,11 +170,19 @@ func TestDigestBudgetPolicyPublishedInDigest(t *testing.T) {
 }
 
 // budgetTestGit runs a git command in `dir` for the CLI witnesses.
+//
+// The digest package runs Git through the bounded internal execution
+// gateway; the CLI witnesses use the same gateway so no raw
+// os/exec call is introduced outside internal/execution.
 func budgetTestGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
+	req := exectest.Request{
+		Dir:  dir,
+		Name: "git",
+		Args: args,
+	}
+	out, err := exectest.Output(req)
+	if err != nil {
 		t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
 	}
 }
