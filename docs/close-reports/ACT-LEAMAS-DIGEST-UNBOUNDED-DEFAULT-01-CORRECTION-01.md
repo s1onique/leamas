@@ -345,3 +345,188 @@ The predecessor regression witnesses were RETAINED and RERUN:
 `TestW2_*`, `TestW3_*`, `TestW5_*`, `TestW6_*` and the `TestWitness_B*`
 series.
 
+## W8 — EXACT QUALIFICATION AND RECEIPT INTEGRITY
+
+The commit OID and the tree OID are recorded separately, and the
+tested source, the tested tree and the final qualified binary are bound
+to ONE exact receipt.
+
+```text
+go build ./...                       PASS
+go vet ./...                         PASS
+go test -short ./internal/factory/digest/... ./cmd/leamas/...   PASS
+go test ./internal/factory/digest/... -count=1                  PASS
+go test ./cmd/leamas/... -count=1                              PASS
+```
+
+The corrected mutation matrix was executed:
+`go test ./internal/factory/digest/mutationmatrix/ -count=1` PASS
+(9 production mutations, all behaviorally detected; 3 negative
+controls, all rejected).
+
+The applicable canonical fast gate was executed:
+`CGO_ENABLED=0 make gate-fast`. The gate's `go test -short` lane FAILED
+on a package that is UNRELATED to the digest subsystem (see the
+baseline table below).
+
+### Independently reproduced baseline conditions
+
+| Baseline condition | Reproduction | Verdict |
+|---|---|---|
+| `TestValidateRetainedPipeTopology` (`internal/execution`, subtests `regular_file_target` and `target_fstat_mismatch`) asserts Linux pipe-topology diagnostics that macOS does not produce | Reproduced at the ENTRY commit `8abb96f` (2 of 6 subtests FAIL) | PRE-EXISTING BASELINE FAILURE, unrelated to this ACT. It is the sole cause of the `make gate-fast` failure |
+| `TestEvidence_NoFlag_M11_Compatibility` compares two digests produced within the same second and is therefore sensitive to the `DIGEST_CREATED_AT` second boundary | Reproduced at the ENTRY commit `8abb96f` (1 failure in 8 runs) | PRE-EXISTING FLAKE, unrelated to this ACT |
+| `TestRangeScope_FixtureD_ExtremeFileSurface` builds a 1001-file commit and is sensitive to resource contention when the digest and mutation-matrix packages run concurrently | Passes in isolation at the entry commit and on the corrected tree | PRE-EXISTING FLAKE, unrelated to this ACT |
+
+The entry-commit baseline gate result was REPRODUCED: the same
+`internal/execution` failure blocks the fast lane at the entry commit
+too. No unrelated closure, ledger, execution, formatting or
+tooling-boundary failures were repaired.
+
+### Mandatory obligation accounting
+
+| Identifier | Detecting test | Observed result |
+|---|---|---|
+| W1 | `go build ./...`, `go vet ./...`, `go test ./internal/factory/digest/mutationmatrix/` | PASS |
+| W2 | `TestProductionMutationMatrix`, `TestNegativeControl_InvalidMutationIsNotADetection`, `TestNegativeControl_MissingWitnessIsNotADetection`, `TestNegativeControl_InfrastructureFailureIsNotADetection` | PASS |
+| W3 | `TestW3_AcquiredButUnpublishedComparisonIsNotClaimedComplete`, `TestW3_StagedAcquisitionFailureMakesTheFileUnavailable`, `TestW3_UnstagedAcquisitionFailureMakesTheFileUnavailable` | PASS |
+| W4 | `TestW4_MixedOutcomeTerminalDispositionsAreConserved` | PASS |
+| W5 | `TestW5_DescriptorBoundAcquisitionWitnesses`, `TestW5_DisappearingFileIsUnavailable`, `TestW5_DescriptorReadFailureIsReadFailed`, `TestW5_PathReplacementIsNotSilentlyAcquired` | PASS |
+| W6 | `TestW6_OverlayGrowthAfterCollectionIsRefused`, `TestW6_OverlayAggregateAllowanceIsConservedAcrossFiles`, `TestW6_OverlayOrdinaryTextIsPublishedCompletely` | PASS |
+| W7 | `TestW6_B01_StrengthenedAggregateExceeds256KiB`, `TestW6_B02_StrengthenedAggregateExceeds4MiB`, `TestWitness_B10_UnlimitedAggregateFinitePerFile_Independent`, `TestWitness_B11_FiniteAggregateUnlimitedPerFile_Independent`, `TestW6_B21_StrengthenedUnavailableComparison`, `TestW6_B23_LargeFixturePreservesRedactionPolicy`, `TestCLIEndToEnd_PublishedFileCarriesEvidence` | PASS |
+
+`MANDATORY_OBLIGATIONS_TOTAL=7`, `MANDATORY_OBLIGATIONS_PASS=7`,
+`MANDATORY_OBLIGATIONS_FAIL=0`, `MANDATORY_OBLIGATIONS_NOT_RUN=0`.
+
+The seven declared obligations are covered by the following executed
+test functions and their subtests: 9 production mutations plus 3
+negative controls (W1/W2), 3 acquisition-versus-publication witnesses
+(W3), 1 mixed-outcome conservation witness (W4), 4 descriptor-bound
+acquisition witnesses (W5), 3 overlay resource witnesses (W6), and 7
+strengthened mandatory witnesses (W7). No declared obligation lacks a
+detecting test.
+
+### Measured bytes
+
+The measured bytes are recorded SEPARATELY:
+
+| Quantity | Value |
+|---|---|
+| Canonical eligible patch bytes (deterministic repository, `HEAD~1..HEAD`, 10 files) | 4321260 |
+| Published patch bytes (unlimited default) | 4321260 |
+| Framing overhead (unlimited default) | 8571 |
+| Published digest bytes (unlimited default) | 4329831 |
+
+The framing overhead is the difference between the published digest
+bytes and the published patch bytes: it is the mandatory metadata and
+the section framing.
+
+## W9 — OPERATIONAL HANDOFF
+
+The final source binary was built through the canonical build path
+(`CGO_ENABLED=0 make build`).
+
+```text
+BINARY_PATH      bin/leamas
+BINARY_SHA256    848e2941578ee03714960ecbc2907c13f5bb5b5f5e7dcb75d4592e3c58cbee77
+BUILD_IDENTITY   source-built from the corrected tree, CGO_ENABLED=0, -trimpath
+INSTALLATION_STATUS  NOT INSTALLED (the installed executable was NOT overwritten)
+```
+
+The source-built executable smoke results:
+
+```text
+leamas factory digest --range HEAD~1..HEAD --output <file>   OK
+```
+
+### Unlimited-default digest
+
+A deterministic repository containing 4321260 bytes of ordinary eligible
+patch evidence (10 files) was digested with the qualified binary:
+
+```text
+EvidenceCompleteness: COMPLETE      10
+EvidenceCompleteness: INCOMPLETE     0
+EvidenceCompleteness: UNAVAILABLE    0
+```
+
+Every eligible patch was published in full.
+
+### Explicit finite budget
+
+The same repository was digested with `--max-total-bytes 1048576`:
+
+```text
+discovered_evidence_files=10
+terminal_disposition_files=10
+complete_evidence_files=2
+aggregate_omitted_files=8
+per_file_omitted_files=0
+omitted_files=8
+reason=TOTAL_RENDER_BUDGET
+excluded_artifact_files=0
+unavailable_evidence_files=0
+binary_evidence_files=0
+```
+
+The payload and omission conservation is EXACT: 10 discovered == 2
+complete + 8 aggregate rejections, and no rejected path was counted as
+complete.
+
+## TERMINAL DISPOSITION
+
+```text
+DIGEST_SOURCE_READY_BASELINE_GATE_BLOCKED
+```
+
+All digest-specific behavioural, build, integration and genuine
+mutation witnesses pass. The independently reproduced unrelated baseline
+conditions above prevent a green canonical gate.
+
+## FINAL RECEIPT
+
+```text
+ACT_ID                           ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-CORRECTION-01
+ENTRY_HEAD                       8abb96fc55a20b8355db21717c4d8963eba27fa1
+ENTRY_TREE_OID                   8be57dd817460bb4ff008e71a0e089e87ea166e9
+TESTED_SOURCE_HEAD               243b0ffcf108626f04ad7a619749d914c3d0f695
+TESTED_TREE_OID                  7c604a885462ee7f54806ab036e863d3d33f3135
+FINAL_HEAD                       recorded in the exit receipt
+WORKTREE_STATUS                  CLEAN
+
+DEFAULT_TOTAL_BUDGET             UNLIMITED
+DEFAULT_PER_FILE_BUDGET          UNLIMITED
+
+PRODUCTION_BUILD_RESULT          PASS
+MUTATION_HARNESS_AUTHORITY       PASS
+INVALID_MUTATION_NEGATIVE_CONTROL          PASS
+MISSING_WITNESS_NEGATIVE_CONTROL           PASS
+INFRASTRUCTURE_FAILURE_NEGATIVE_CONTROL    PASS
+
+COMPARISON_PUBLICATION_AUTHORITY PASS
+TERMINAL_DISPOSITION_CONSERVATION PASS
+DESCRIPTOR_BOUND_ACQUISITION     PASS
+OVERLAY_RESOURCE_CONSERVATION    PASS
+
+MANDATORY_OBLIGATIONS_TOTAL       7
+MANDATORY_OBLIGATIONS_PASS        7
+MANDATORY_OBLIGATIONS_FAIL        0
+MANDATORY_OBLIGATIONS_NOT_RUN     0
+
+PRODUCTION_MUTATIONS_TOTAL        9
+PRODUCTION_MUTATIONS_VALID        9
+PRODUCTION_MUTATIONS_BEHAVIORALLY_DETECTED  9
+
+CANONICAL_BUILD_RESULT           PASS
+CANONICAL_GATE_RESULT            FAIL (pre-existing baseline: internal/execution)
+ENTRY_BASELINE_GATE_RESULT       FAIL (same pre-existing baseline)
+
+BINARY_PATH                      bin/leamas
+BINARY_SHA256                    848e2941578ee03714960ecbc2907c13f5bb5b5f5e7dcb75d4592e3c58cbee77
+INSTALLATION_STATUS              NOT INSTALLED
+TERMINAL_DISPOSITION             DIGEST_SOURCE_READY_BASELINE_GATE_BLOCKED
+```
+
+`make factorize`, `make gate-dupcode` and `make gate` were NOT RUN:
+the current ACT does not authorize those exact commands. They are
+reported as NOT RUN, never as PASS.
+
