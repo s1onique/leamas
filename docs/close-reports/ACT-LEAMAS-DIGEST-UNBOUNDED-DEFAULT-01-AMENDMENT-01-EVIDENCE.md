@@ -84,3 +84,47 @@ renderer adds; the canonical patch bytes themselves are byte-identical to the
 With the EXPLICIT aggregate budget the payloads that fit are published and
 EVERY rejected path is named in the omission summary.
 
+
+## Files changed
+
+Production:
+
+```text
+cmd/leamas/factory_digest.go                              (argument cursor)
+internal/factory/digest/evidence_acquisition.go           (new: acquisition authority)
+internal/factory/digest/evidence_omission.go              (new: omission ledger and summary)
+internal/factory/digest/evidence_budget_render.go         (admission authority, exhaustion)
+internal/factory/digest/evidence_budget_render_render.go  (dirty/staged acquisition, omissions)
+internal/factory/digest/evidence_budget_render_range.go   (range ledger, one admission authority)
+internal/factory/digest/evidence_overlay_render.go        (undisclosed preview truncation removed)
+```
+
+Tests:
+
+```text
+cmd/leamas/factory_digest_cli_cursor_test.go
+cmd/leamas/factory_digest_cli_e2e_test.go
+internal/factory/digest/evidence_acquisition_amendment_test.go
+internal/factory/digest/evidence_aggregate_admission_amendment_test.go
+internal/factory/digest/evidence_budget_strengthened_amendment_test.go
+internal/factory/digest/evidence_capture_bound_amendment_test.go
+internal/factory/digest/evidence_mutation_helper_test.go
+internal/factory/digest/evidence_omission_amendment_test.go
+internal/factory/digest/mutationmatrix/mutation_matrix_test.go
+internal/factory/digest/mutationmatrix/mutations.go
+internal/factory/digest/evidence_budget_c2_test.go          (exhaustion semantics corrected)
+```
+
+Documentation:
+
+```text
+docs/acts/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01.md
+docs/close-reports/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01.md
+```
+
+The predecessor's close report for
+`ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01` claimed that the historical
+line-length and blob-size gates are reproducible through the new OPTIONAL
+flags. They are NOT: those gates were REMOVED, and no flag restores them.
+This report therefore does not repeat that claim.
+

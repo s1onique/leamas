@@ -16,16 +16,15 @@
 ceaa8acd60b16f6cbf998bf083ad6cf826c2ff38
 ```
 
-The tested subject tree is the tree of `a92df83`. The close-report commit
-follows it, so an embedded final HEAD would be stale by construction; the
-final HEAD is reported in the exit receipt.
-
 ## TESTED_SUBJECT_TREE
 
 ```text
-ceaa8acd60b16f6cbf998bf083ad6cf826c2ff38 (test(digest): isolate the production mutation matrix from the live tree)
+ceaa8acd60b16f6cbf998bf083ad6cf826c2ff38 (test(digest): isolate the mutation matrix)
 a92df83e7b1503ea4018c85674e84c11a51a9cc7 (fix(digest): conserve CLI, acquisition and omission authority)
 ```
+
+The close-report commit follows the subject, so an embedded final HEAD would
+be stale by construction; the final HEAD is reported in the exit receipt.
 
 ## WORKTREE_STATUS
 
@@ -186,18 +185,17 @@ COMPLETE ordinary text of the bytes it classified.
 
 | Group | Count | Location |
 |---|---|---|
-| W1 CLI cursor witnesses | 3 | `cmd/leamas/factory_digest_cli_cursor_test.go` |
-| W1/W6 end-to-end executable witnesses | 2 | `cmd/leamas/factory_digest_cli_e2e_test.go` |
-| W2 acquisition witnesses | 6 | `internal/factory/digest/evidence_acquisition_amendment_test.go` |
-| W3 omission witnesses | 4 | `internal/factory/digest/evidence_omission_amendment_test.go` |
-| W4 aggregate admission witnesses | 6 | `internal/factory/digest/evidence_aggregate_admission_amendment_test.go` |
-| W5 bound audit witnesses | 4 | `internal/factory/digest/evidence_capture_bound_amendment_test.go` |
-| W6 strengthened witnesses | 4 | `internal/factory/digest/evidence_budget_strengthened_amendment_test.go` |
+| W1 CLI cursor | 3 | `cmd/leamas/factory_digest_cli_cursor_test.go` |
+| W1/W6 end-to-end executable | 2 | `cmd/leamas/factory_digest_cli_e2e_test.go` |
+| W2 acquisition | 6 | `internal/factory/digest/evidence_acquisition_amendment_test.go` |
+| W3 omission | 4 | `internal/factory/digest/evidence_omission_amendment_test.go` |
+| W4 aggregate admission | 6 | `internal/factory/digest/evidence_aggregate_admission_amendment_test.go` |
+| W5 bound audit | 4 | `internal/factory/digest/evidence_capture_bound_amendment_test.go` |
+| W6 strengthened | 4 | `internal/factory/digest/evidence_budget_strengthened_amendment_test.go` |
 
-The predecessor's 37 witnesses were NOT deleted; they remain in
-`internal/factory/digest/evidence_budget_unbounded{,_b,_c}_test.go`,
-`internal/factory/digest/evidence_budget_nonvacuity_test.go` and
-`cmd/leamas/factory_digest_budget_test.go`.
+The predecessor's 37 witnesses were NOT deleted; they remain in the
+`evidence_budget_unbounded*` and `evidence_budget_nonvacuity` test files and
+in `cmd/leamas/factory_digest_budget_test.go`.
 
 ## MANDATORY_WITNESSES_PASS
 
@@ -210,6 +208,18 @@ The predecessor's 37 witnesses were NOT deleted; they remain in
 ## MANDATORY_WITNESSES_NOT_RUN
 
 0
+
+## PRODUCTION_MUTATIONS_TOTAL
+
+9
+
+## PRODUCTION_MUTATIONS_DETECTED
+
+9
+
+The mutation matrix, the mutation descriptions and the measured eligible and
+published payload byte counts are recorded in
+`docs/close-reports/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01-EVIDENCE.md`.
 
 ## CANONICAL_BUILD_RESULT
 
@@ -231,10 +241,10 @@ FAILED. The identical gate was run in a DETACHED WORKTREE at the entry head
 |---|---|---|
 | `exec-gate` | YES | The forbidden `os/exec` calls are in files this ACT does not touch. The exec-gate finding list is BYTE-IDENTICAL between the entry-head run and the qualification run (verified by diff). |
 | `executable-contract-first` | YES | `AGENTS.md: ECF007` — unrelated to the digest. |
-| `forbidden-patterns` | YES | The local `.factory/modcache` module cache contains files that the verifier rejects. Environment artifact. |
-| `language` | YES | Same `.factory/modcache` shell script. Environment artifact. |
+| `forbidden-patterns` | YES (REPRODUCED) | The local `.factory/modcache` module cache contains files the verifier rejects. Reproduced at the entry head: copying the offending `git.sh` into the entry-head worktree reproduces the failure. |
+| `language` | YES (REPRODUCED) | Same `.factory/modcache` shell script; reproduced at the entry head the same way. |
 | `llm-friendly` | YES | Pre-existing long lines and oversized files in files this ACT does not touch. The files of this ACT have ZERO findings. |
-| `tooling-boundaries` | YES | Same `.factory/modcache` shell script. Environment artifact. |
+| `tooling-boundaries` | YES (REPRODUCED) | Same `.factory/modcache` shell script; reproduced at the entry head the same way. |
 | `gofmt` | YES | 13 files outside this ACT's scope are not gofmt-clean at the entry head. Every file this ACT touches IS gofmt-clean (0 findings). |
 | `go test -short` | YES | `internal/factory/closure`, `internal/execution` and `internal/ledger` lanes fail at the entry head (platform-specific and semantic witnesses). |
 
@@ -245,12 +255,12 @@ are reported as NOT RUN, never as PASS.
 ACT-SCOPED verification, all PASS on the clean qualification tree:
 
 ```text
-go build ./...                                                    OK
-go vet ./...                                                      OK
-gofmt -l (the files of this ACT)                                 0 findings
-go test ./internal/factory/digest/... -count=1                   ok
-go test ./internal/factory/digest/mutationmatrix/ -count=1        ok
-go test ./cmd/leamas/... -count=1                                 ok
+go build ./...                                          OK
+go vet ./...                                            OK
+gofmt -l (the files of this ACT)                       0 findings
+go test ./internal/factory/digest/... -count=1         ok
+go test ./internal/factory/digest/mutationmatrix/ -count=1  ok
+go test ./cmd/leamas/... -count=1                       ok
 ```
 
 ## ENTRY_BASELINE_GATE_RESULT
@@ -262,7 +272,12 @@ cd /tmp/leamas-entry            # detached worktree at 94d5e05
 CGO_ENABLED=0 make gate-fast     # exit status 2
 ```
 
-The entry-head gate fails the SAME lanes listed above.
+The entry-head gate fails the SAME lanes listed above. The `language`,
+`tooling-boundaries` and `forbidden-patterns` lanes fail in the ENTRY HEAD
+only when the local `.factory/modcache` cache is present; that cache is
+git-ignored and therefore absent from a fresh checkout. Copying the single
+offending file into the entry-head worktree reproduces those three failures
+there, so they are environment artifacts, not consequences of this ACT.
 
 ## BINARY_SHA256
 
@@ -276,7 +291,7 @@ NOT INSTALLED.
 
 The installed executable was NOT overwritten: this ACT carries no
 installation authority. The qualification used the SOURCE-BUILT binary at
-`bin/leamas`, built from the tested subject tree.
+`bin/leamas`.
 
 ## TERMINAL_DISPOSITION
 
@@ -311,70 +326,32 @@ This disposition authorizes NO release, NO push and NO installation.
 | Before | After |
 |---|---|
 | `--max-total-bytes 4096` consumed the argument after the value | the parser consumes exactly the arguments of each flag |
-| a failed untracked-file acquisition was published as `COMPLETE` | the failure is published as `UNAVAILABLE` with an explicit disposition and diagnostic |
-| a tracked file's staged and unstaged comparisons were acquired as one blob | each comparison is acquired and reported independently |
+| a failed untracked-file acquisition was published as `COMPLETE` | the failure is `UNAVAILABLE` with an explicit disposition and diagnostic |
+| the staged and unstaged comparisons were acquired as one blob | each comparison is acquired and reported independently |
 | the dirty/staged modes published no omission record | every mode publishes the canonical omission summary |
 | a per-file rejection was counted nowhere | per-file rejections are counted in the omission summary |
 | the omission section was framed `---## File Evidence Omission` | the section is framed with the missing newline |
-| a refused payload was reported as an aggregate exhaustion | a refusal is a rejection; the exhaustion means "capacity fully consumed" |
+| a refused payload was reported as an aggregate exhaustion | a refusal is a rejection; exhaustion means "capacity fully consumed" |
 | the range renderer performed an independent per-file comparison | one admission authority serves both renderers |
 | the overlay silently truncated every file at 16 KiB | the overlay publishes the complete ordinary text it classified |
 
 ## Files changed
 
-Production:
-
-```text
-cmd/leamas/factory_digest.go                                (argument cursor)
-internal/factory/digest/evidence_acquisition.go             (new: acquisition authority)
-internal/factory/digest/evidence_omission.go                (new: omission ledger and summary)
-internal/factory/digest/evidence_budget_render.go           (admission authority, exhaustion semantics)
-internal/factory/digest/evidence_budget_render_render.go    (dirty/staged acquisition and omissions)
-internal/factory/digest/evidence_budget_render_range.go     (range ledger, single admission authority)
-internal/factory/digest/evidence_overlay_render.go          (undisclosed preview truncation removed)
-```
-
-Tests:
-
-```text
-cmd/leamas/factory_digest_cli_cursor_test.go
-cmd/leamas/factory_digest_cli_e2e_test.go
-internal/factory/digest/evidence_acquisition_amendment_test.go
-internal/factory/digest/evidence_aggregate_admission_amendment_test.go
-internal/factory/digest/evidence_budget_strengthened_amendment_test.go
-internal/factory/digest/evidence_capture_bound_amendment_test.go
-internal/factory/digest/evidence_mutation_helper_test.go
-internal/factory/digest/evidence_omission_amendment_test.go
-internal/factory/digest/mutationmatrix/mutation_matrix_test.go
-internal/factory/digest/mutationmatrix/mutations.go
-internal/factory/digest/evidence_budget_c2_test.go          (exhaustion semantics corrected)
-```
-
-Documentation:
-
-```text
-docs/acts/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01.md
-docs/close-reports/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01.md
-```
-
-The predecessor's close report for
-`ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01` claimed that the historical
-line-length and blob-size gates are reproducible through the new OPTIONAL
-flags. They are NOT: those gates were REMOVED, and no flag restores them.
-This report therefore does not repeat that claim.
+The production, test and documentation file lists are recorded in
+`docs/close-reports/ACT-LEAMAS-DIGEST-UNBOUNDED-DEFAULT-01-AMENDMENT-01-EVIDENCE.md`.
 
 ## Exact commands run
 
 ```text
-gofmt -l <the files of this ACT>                            0 findings
-go build ./...                                              OK
-go vet ./...                                                OK
-go test ./internal/factory/digest/... -count=1              PASS
+gofmt -l <the files of this ACT>                             0 findings
+go build ./...                                               OK
+go vet ./...                                                 OK
+go test ./internal/factory/digest/... -count=1               PASS
 go test ./internal/factory/digest/mutationmatrix/ -count=1   PASS
 go test ./cmd/leamas/... -count=1                            PASS
-CGO_ENABLED=0 make gate-fast                                FAIL (baseline; see above)
-CGO_ENABLED=0 go build -trimpath -o bin/leamas ./cmd/leamas  PASS
-cd /tmp/leamas-entry && CGO_ENABLED=0 make gate-fast          FAIL (entry baseline, exit 2)
+CGO_ENABLED=0 make gate-fast                                 FAIL (baseline)
+CGO_ENABLED=0 go build -trimpath -o bin/leamas ./cmd/leamas PASS
+cd <entry worktree> && CGO_ENABLED=0 make gate-fast           FAIL (baseline, exit 2)
 ```
 
 ## Deferred checks
