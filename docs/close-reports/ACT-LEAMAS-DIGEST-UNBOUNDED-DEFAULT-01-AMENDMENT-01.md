@@ -282,8 +282,13 @@ there, so they are environment artifacts, not consequences of this ACT.
 ## BINARY_SHA256
 
 ```text
-7e5e04e50da4a4992b8302916861bf834bdbd9e6b694138a9cbab71bda90df03  bin/leamas
+e718e03c8708bc5d49473c3444de27dce88bb5fffcb1ff44909d0a7e5b4daf7a  bin/leamas
 ```
+
+The binary is built with the canonical build path from the FINAL HEAD
+(`71dd601`). The digest is recorded for that exact build: the binary embeds
+the VCS revision, so a rebuild at a different commit yields a DIFFERENT
+digest even though the digest BEHAVIOUR is unchanged.
 
 ## INSTALLATION_STATUS
 
