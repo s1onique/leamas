@@ -127,4 +127,3 @@ The predecessor's close report for
 line-length and blob-size gates are reproducible through the new OPTIONAL
 flags. They are NOT: those gates were REMOVED, and no flag restores them.
 This report therefore does not repeat that claim.
-
