@@ -11,13 +11,18 @@
 //	MUTATED    = FAIL
 //	RESTORED   = PASS
 //
-// The mutation is a textual edit of a real production file. The file is
-// restored in a deferred step, so no mutated production code is ever
-// retained. The witness therefore proves that the production path, not
-// an already generated output string, carries the invariant.
+// The mutation is a textual edit of a real production file. The
+// mutation is applied inside an ISOLATED COPY of the repository, so
+// the live tree is never mutated and a parallel `go test ./...` run
+// can never observe a mutated file. The copy is discarded after the
+// mutation.
+//
+// The witness therefore proves that the PRODUCTION PATH, not an
+// already generated output string, carries the invariant.
 package mutationmatrix
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +43,60 @@ func repoRoot(t *testing.T) string {
 		t.Fatalf("go.mod not found at %s: %v", root, err)
 	}
 	return root
+}
+
+// copyTree copies the repository into `dst`, excluding the Git
+// metadata and the local factory cache.
+func copyTree(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, rErr := filepath.Rel(src, path)
+		if rErr != nil {
+			return rErr
+		}
+		if rel == ".git" || strings.HasPrefix(rel, ".git"+string(os.PathSeparator)) {
+			return filepath.SkipDir
+		}
+		if strings.HasPrefix(rel, ".factory") {
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		target := filepath.Join(dst, rel)
+		if info.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
+		return copyFile(path, target)
+	})
+	if err != nil {
+		t.Fatalf("copy tree: %v", err)
+	}
+}
+
+// copyFile copies one regular file.
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
 }
 
 // mutation is one controlled production mutation.
@@ -61,8 +120,8 @@ type mutation struct {
 	witness string
 }
 
-// apply mutates the production file and returns a restore function.
-func apply(t *testing.T, root string, m mutation) func() {
+// apply mutates the production file inside the isolated copy.
+func apply(t *testing.T, root string, m mutation) {
 	t.Helper()
 	full := filepath.Join(root, m.file)
 	original, err := os.ReadFile(full)
@@ -78,11 +137,6 @@ func apply(t *testing.T, root string, m mutation) func() {
 	mutated := strings.Replace(content, m.old, m.replacement, 1)
 	if err := os.WriteFile(full, []byte(mutated), 0o644); err != nil {
 		t.Fatalf("write %s: %v", m.file, err)
-	}
-	return func() {
-		if err := os.WriteFile(full, original, 0o644); err != nil {
-			t.Fatalf("restore %s: %v", m.file, err)
-		}
 	}
 }
 
@@ -114,23 +168,28 @@ func truncateOutput(s string) string {
 
 // TestProductionMutationMatrix applies every mutation of the matrix and
 // verifies the UNMODIFIED / MUTATED / RESTORED triple.
+//
+// The mutated implementation lives in an isolated copy of the
+// repository, so the live tree is never mutated.
 func TestProductionMutationMatrix(t *testing.T) {
-	root := repoRoot(t)
+	source := repoRoot(t)
 	for _, m := range mutations() {
 		m := m
 		t.Run(m.id, func(t *testing.T) {
-			if passed := runWitness(t, root, m.pkg, m.witness); !passed {
+			if passed := runWitness(t, source, m.pkg, m.witness); !passed {
 				t.Fatalf("mutation %s: the UNMODIFIED implementation "+
 					"must PASS the witness %q", m.id, m.witness)
 			}
-			restore := apply(t, root, m)
-			mutatedPass := runWitness(t, root, m.pkg, m.witness)
-			restore()
-			if mutatedPass {
+			isolated := t.TempDir()
+			copyTree(t, source, isolated)
+			apply(t, isolated, m)
+			if passed := runWitness(t, isolated, m.pkg, m.witness); passed {
 				t.Fatalf("mutation %s: the MUTATED implementation "+
 					"must FAIL the witness %q", m.id, m.witness)
 			}
-			if passed := runWitness(t, root, m.pkg, m.witness); !passed {
+			// The RESTORED implementation is the live tree: it was
+			// never mutated.
+			if passed := runWitness(t, source, m.pkg, m.witness); !passed {
 				t.Fatalf("mutation %s: the RESTORED implementation "+
 					"must PASS the witness %q", m.id, m.witness)
 			}
