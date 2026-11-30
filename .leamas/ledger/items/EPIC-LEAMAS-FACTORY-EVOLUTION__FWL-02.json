@@ -10,7 +10,7 @@
   "priority": "P0",
   "evidence_quality": "verified",
   "owner": "act-factory-fwl-adoption",
-  "revision": 12,
+  "revision": 13,
   "acceptance_criteria": [
     "Leamas consumes its own ledger for ordinary engineering state",
     "Canonical ledger records are version-controlled and runtime artifacts are excluded",
@@ -22,6 +22,12 @@
       "quality": "verified",
       "class": "structural",
       "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
+    },
+    {
+      "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION-DURABLE",
+      "quality": "verified",
+      "class": "live_qualification",
+      "criterion": "Leamas consumes its own ledger for ordinary engineering state"
     }
   ],
   "accepted_by": "act-factory-fwl-adoption",
