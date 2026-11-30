@@ -172,6 +172,13 @@ func TestAdoptionGraphHasNoSemanticDeadlock(t *testing.T) {
 // The witness evaluates the ELIGIBILITY relation over the ACTUAL committed
 // state. It does not accept FWL-02 in this repository: the acceptance is a
 // separate, explicit engineering decision that requires admissible evidence.
+//
+// The BEFORE-L leg of the witness is evaluated over a DERIVED state: the
+// committed records with the acceptance of L withdrawn. Once L is accepted,
+// the committed state can no longer show the "before" leg by itself, and a
+// witness that silently stopped checking it would be vacuous. The derived
+// state is the same canonical graph with exactly one field changed, so the
+// "before" leg keeps testing the real dependency relation.
 func TestKEligibilityAfterLAcceptance(t *testing.T) {
 	_, l := loadAdoptionLedger(t)
 
@@ -181,11 +188,14 @@ func TestKEligibilityAfterLAcceptance(t *testing.T) {
 
 	// BEFORE L is accepted, K is not eligible: its blocking prerequisite
 	// FWL-02 is not accepted.
-	if kItem.Acceptance == domain.AcceptanceAccepted {
-		t.Fatal("the committed state must not already accept FWL-02; the " +
+	before := ledgerWithoutAcceptance(l, "FWL-02")
+	beforeL := adoptionItemByID(t, before, "FWL-02")
+	beforeK := adoptionItemByID(t, before, "FWL-06B")
+	if beforeL.Acceptance == domain.AcceptanceAccepted {
+		t.Fatal("the derived before-L state must not accept FWL-02; the " +
 			"before-L eligibility witness would be vacuous")
 	}
-	if eligibleForPilot(l, kItem) {
+	if eligibleForPilot(before, beforeK) {
 		t.Fatal("expected K to be ineligible while L (FWL-02) is not accepted")
 	}
 
@@ -208,6 +218,38 @@ func TestKEligibilityAfterLAcceptance(t *testing.T) {
 	if len(deps) != 1 {
 		t.Fatalf("the K eligibility relation must be exactly {FWL-02}; got %v", deps)
 	}
+
+	// AFTER L is legitimately accepted, K IS eligible: the committed state
+	// carries the acceptance, and K derives its authority through it.
+	lItem := adoptionItemByID(t, l, "FWL-02")
+	if lItem.Acceptance != domain.AcceptanceAccepted {
+		t.Fatal("FWL-02 (L) must be accepted in the committed state: the " +
+			"after-L eligibility witness would be vacuous")
+	}
+	if !eligibleForPilot(l, kItem) {
+		t.Fatal("expected K to be eligible once L (FWL-02) is accepted, even " +
+			"while I (FWL-06A) is outstanding and P (FWL-06C) is pending")
+	}
+}
+
+// ledgerWithoutAcceptance returns a copy of the ledger in which the named
+// item's acceptance is withdrawn.
+//
+// It is used to evaluate a historical leg of a witness over the REAL
+// canonical graph. Only the acceptance field of the named item changes; the
+// dependency relation, the evidence and every other record are the committed
+// ones.
+func ledgerWithoutAcceptance(l domain.Ledger, id string) domain.Ledger {
+	scoped := domain.ScopedItemID(string(adoptionScope) + "/" + id)
+	out := l
+	out.Items = make([]domain.WorkItem, len(l.Items))
+	copy(out.Items, l.Items)
+	for i := range out.Items {
+		if out.Items[i].Scoped() == scoped {
+			out.Items[i].Acceptance = domain.AcceptancePending
+		}
+	}
+	return out
 }
 
 // TestDeferredRecordsAreActuallyDeferred proves that the native deferred
