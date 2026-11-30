@@ -18,10 +18,10 @@
 | `make gate` | **NOT RUN** | **NOT RUN** |
 
 The final verification was executed on a clean committed tree
-(`git status --porcelain` empty). The tree verified was
-`7e8f299d075c41628d20278c23cea9f94a685cdc`; the only commits after it
-are this receipt's own documentation commits, which change no product
-code. The final `FINAL_HEAD` is recorded in §1 of the main report.
+(`git status --porcelain` empty). The verified tree is `FINAL_TREE`, as
+recorded in §1 of the main report. The commits that follow it change
+only the receipt text — no product code, test or canonical ledger record
+— so the results below are bound to the final commit.
 
 `make factorize`, `make gate-dupcode` and `make gate` are TIER_3
 expensive canonical lanes. This ACT does not explicitly authorize them, so

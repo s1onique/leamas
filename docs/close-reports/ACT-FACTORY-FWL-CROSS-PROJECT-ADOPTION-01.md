@@ -15,20 +15,23 @@ ENTRY_WORKTREE=CLEAN
 
 TESTED_SOURCE_HEAD=88b92e981820611068948d43f3ed4a57ffa862be
 TESTED_SUBJECT_TREE=cccd51fbf7b67ed8cfc5bbbfc326a4d5a83faa21
-FINAL_HEAD=5752d085262b883d1d624205b2eb2ea70d01b718
-FINAL_TREE=76112ca5aa82f5376d6e3b9d68fdd20b0bc27e76
+FINAL_HEAD=6dee6dc3ad75145d30004f2cb53a05a5aefb127f
+FINAL_TREE=37ac21b39a3e219460acd68c809dafd811a60be5
 FINAL_WORKTREE=CLEAN
 ```
 
 `TESTED_SOURCE_HEAD` is the evidence-bearing commit: the adoption
-implementation and the 13 negative-control witnesses. `FINAL_HEAD` adds
-only this receipt and the `internal/ledger/service/epic.go` split, which
-is a pure file move with no behavioural change — `internal/ledger/service`
-and `cmd/leamas` were re-tested on the `FINAL_HEAD` tree and passed.
+implementation and the 13 negative-control witnesses. `FINAL_HEAD` is the
+last commit that changes product code or qualification evidence — it
+adds the receipt split, the `internal/ledger/service/epic.go` file
+move, and the restored reuse-invariant section. The commits that follow
+it change **only** this receipt text.
 
-`FINAL_HEAD` is the receipt commit itself. The `FINAL_TREE` it records is
-the tree of that commit, so the tree identity and the commit identity are
-mutually consistent and neither is self-referential.
+`FINAL_TREE` is the tree of `FINAL_HEAD`, so the two identities are
+mutually consistent and neither is self-referential. The receipt commits
+that follow `FINAL_HEAD` do not alter any product code, test or canonical
+ledger record, so the verified result bound to `FINAL_TREE` remains the
+result bound to the final commit.
 
 ## 2. Terminal Disposition
 
