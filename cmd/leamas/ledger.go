@@ -29,6 +29,8 @@ func runLedger(args []string) int {
 		return runLedgerNext(args[1:])
 	case "create":
 		return runLedgerCreate(args[1:])
+	case "epic":
+		return runLedgerEpic(args[1:])
 	case "update":
 		return runLedgerUpdate(args[1:])
 	case "claim":
@@ -101,6 +103,7 @@ func printLedgerUsage(w io.Writer) {
 	fmt.Fprintln(w, "  show <item-id>       Show one work item")
 	fmt.Fprintln(w, "  next                 Show the next ready work item")
 	fmt.Fprintln(w, "  create               Create a work item")
+	fmt.Fprintln(w, "  epic                 Create an epic scope")
 	fmt.Fprintln(w, "  update               Update a work item")
 	fmt.Fprintln(w, "  claim                Claim a work item")
 	fmt.Fprintln(w, "  link                 Link two work items")

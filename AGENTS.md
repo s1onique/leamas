@@ -10,18 +10,14 @@ Before changing files, read:
 
 - `docs/doctrine/agent-assisted-development.md`
 - `docs/doctrine/agent-authority-delegation.md`
-- `docs/doctrine/go-only.md`
-- `docs/doctrine/not-a-gateway.md`
-- `docs/doctrine/verification-witness.md`
-- `docs/doctrine/factory-meta-loop.md`
-- `docs/factory/llm-friendliness.md`
-- `docs/factory/tooling-boundaries.md`
+- `docs/doctrine/go-only.md`, `docs/doctrine/not-a-gateway.md`
+- `docs/doctrine/verification-witness.md`, `docs/doctrine/factory-meta-loop.md`
+- `docs/factory/llm-friendliness.md`, `docs/factory/tooling-boundaries.md`
 
 ## Non-Negotiable Rules
 
 - No Python anywhere.
-- Bash is glue only.
-- New executable Bash scripts must stay at or below 50 meaningful LOC.
+- Bash is glue only; new executable Bash scripts must stay at or below 50 meaningful LOC.
 - Substantial automation belongs in Go.
 - Keep files LLM-friendly: small, focused, readable, and non-minified.
 - Do not add allowlists, bypasses, or exception lists to the LLM-friendliness gate.
@@ -38,22 +34,20 @@ Do not infer commit authority from permission to edit or test.
 Do not infer push authority from permission to deploy.
 Do not infer tag stewardship from permission to deploy.
 
-In interactive agent/editor context, do not run make factorize, make gate-dupcode, or make gate unless the current ACT explicitly authorizes that exact command.
+In interactive agent/editor context, do not run `make factorize`,
+`make gate-dupcode` or `make gate` unless the current ACT explicitly
+authorizes that exact command. When not authorized, report the command as
+not run.
 
-Do not run make factorize unless explicitly authorized by the current ACT.
-Do not run make gate-dupcode unless explicitly authorized by the current ACT.
-Do not run make gate unless explicitly authorized by the current ACT.
+A validated Factory closure plan may itself authorize execution. Authority
+comes from the contract, not from caller identity. Do not substitute ad-hoc
+interactive commands for plan authority.
 
-Focused checks explicitly required by the ACT remain allowed.
+Editor checkpoints, restore points, and Compare operations are not Git
+commits and do not grant Git publication authority.
 
-When not authorized, report the command as not run.
-
-A validated Factory closure plan may itself authorize execution. Authority comes from the contract, not from caller identity. Do not substitute ad-hoc interactive commands for plan authority.
-
-Editor checkpoints, restore points, and Compare operations are not Git commits and do not grant Git publication authority.
-
-Successful tests do not imply commit authority. Commit only when the ACT delegates this kind of action.
-
+Successful tests do not imply commit authority. Commit only when the ACT
+delegates this kind of action.
 <!-- LEAMAS:AUTHORITY-CONTRACT:BEGIN -->
 authority_source=act
 edit=act
@@ -71,19 +65,10 @@ frozen_closure_plan_authority=true
 
 ## Required Verification
 
-Routine implementation loop:
+Routine implementation loop: `CGO_ENABLED=0 make gate-fast`.
 
-```bash
-CGO_ENABLED=0 make gate-fast
-```
-
-When Go code exists or changes, also run:
-
-```bash
-go test ./...
-go vet ./...
-CGO_ENABLED=0 go build -trimpath -o bin/leamas ./cmd/leamas
-```
+When Go code exists or changes, also run `go test ./...`, `go vet ./...` and
+`CGO_ENABLED=0 go build -trimpath -o bin/leamas ./cmd/leamas`.
 
 ## Closure Verification
 
@@ -95,22 +80,13 @@ A refusal from an expensive gate is NOT RUN, not PASS, and must never be reporte
 
 ## Verifiers Are Go
 
-All verifiers must be implemented in Go. Bash verifier scripts are forbidden.
-
-- Use `leamas factory verify` for all verification.
-- Bash `scripts/verify_*.sh` files are compatibility wrappers only (≤50 LOC).
-- Git hooks may be Bash (they are executable programs).
+All verifiers must be implemented in Go. Bash verifier scripts are forbidden. Use `leamas factory verify` for all verification. Bash `scripts/verify_*.sh` files are compatibility wrappers only (≤50 LOC). Git hooks may be Bash (they are executable programs).
 
 ## Close Reports
 
-Every closed ACT must record:
-
-- files changed
-- behavior changed
-- exact commands run
-- honest results
-- skipped or deferred checks
-- follow-up ACTs
+Every closed ACT must record: files changed, behavior changed, exact
+commands run, honest results, skipped or deferred checks, and follow-up
+ACTs.
 
 New ACTs MUST use Closure Protocol v1:
 
@@ -123,6 +99,40 @@ New ACTs MUST use Closure Protocol v1:
 - Never move or force-push ACT tags; corrections are new tags.
 
 Legacy report-only ACTs may continue to exist for historical ACTs but are deprecated for new ACTs.
+## Engineering State Authority
+
+The **Factory Work Ledger** is the authoritative engineering-state mechanism
+of this repository. The canonical records live under `.leamas/ledger/` and
+are version-controlled. The adoption contract — initialization semantics,
+runtime exclusions, suspension and the single-writer restriction — is in
+[docs/factory/work-ledger-adoption.md](docs/factory/work-ledger-adoption.md).
+
+| Question | Command |
+|----------|---------|
+| Discover obligations | `leamas ledger prime --epic <EPIC-ID>` |
+| Select ready work | `leamas ledger next` |
+| Scoped checkpoint | `leamas ledger checkpoint --id <ID> --summary "..."` |
+| Associate evidence | `leamas ledger evidence add --id <EV> --item <ID> ...` |
+| Validate canonical state | `leamas ledger validate` |
+
+**ACT disposition is not engineering acceptance.** A terminal ACT verdict
+is recorded on the ACT execution record only; it does **not** close the
+engineering obligation it touched. Acceptance is a separate, explicit,
+scoped decision that requires admissible, verified evidence:
+`leamas ledger accept --id <ID> --accepted-by <actor> --expect-revision <N>`.
+
+**Record corrections** with the bounded, revision-guarded operations
+(`unlink`, `evidence withdraw`, `defer`, `supersede`). Each requires
+`--actor` and a positive `--expect-revision`; none deletes a record.
+
+**Prohibited during an incomplete adoption:** deleting, moving or rewriting
+the canonical records; hand-editing the canonical JSON; treating a rendered
+Markdown board as the engineering state; accepting a work item without
+admissible, verified evidence.
+
+**Prohibited under the single-writer restriction:** concurrent `leamas
+ledger` mutations against this repository; bypassing the advisory lock;
+running `leamas ledger recover` while a writer is active.
 
 <!-- LEAMAS:EXECUTABLE-CONTRACT-FIRST:BEGIN -->
 ## Executable Contract First

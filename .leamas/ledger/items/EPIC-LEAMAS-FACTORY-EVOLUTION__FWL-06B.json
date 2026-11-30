@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-06B",
+  "title": "FWL-06.B: qualify adoption in an independent consumer repository",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P0",
+  "evidence_quality": "none",
+  "revision": 2,
+  "acceptance_criteria": [
+    "An independent consumer repository adopts the contract",
+    "The qualification is executed in that repository, not inferred from Leamas"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A"
+    }
+  ]
+}

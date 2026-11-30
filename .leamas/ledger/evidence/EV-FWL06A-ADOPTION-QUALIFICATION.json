@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION",
+  "kind": "file",
+  "title": "FWL-06.A adoption qualification artifact",
+  "relative_path": "build/fwl-adoption/qualification-artifact.md",
+  "sha256": "e3f56b1ec73a28eab4d7234d4c73a51e986471c24f732e88432b3a2208ad79ba",
+  "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+  "quality": "verified",
+  "revision": 1,
+  "class": "live_qualification",
+  "criterion": "Leamas consumes its own ledger for ordinary engineering state",
+  "byte_size": 645,
+  "source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc",
+  "verified": true
+}

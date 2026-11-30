@@ -207,9 +207,23 @@ func (s Store) Load() (domain.Ledger, error) {
 //
 // It is used by a writer that already holds the exclusive lock: taking
 // the shared lock again inside the exclusive lock would deadlock.
+//
+// The persisted metadata record is read FIRST and its schema version is
+// compared against the version this executable understands. An incompatible
+// ledger is refused before ANY canonical record is read, so an incompatible
+// executable can neither observe nor mutate records whose wire format it
+// does not understand.
 func (s Store) loadUnlocked() (domain.Ledger, error) {
 	var l domain.Ledger
-	l.SchemaVersion = domain.LedgerSchemaVersion
+
+	meta, err := readMeta(s.Root)
+	if err != nil {
+		return l, err
+	}
+	if err := checkSchemaCompatibility(meta); err != nil {
+		return l, err
+	}
+	l.SchemaVersion = meta.SchemaVersion
 
 	epics, err := loadEpics(filepath.Join(s.Root, "epics"))
 	if err != nil {

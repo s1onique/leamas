@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-GATE-SUMMARY-SCHEMA-V2-ADOPTION01",
+  "item_id": "DIGEST01",
+  "title": "Gate-summary v2: digest integration",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P1",
+  "evidence_quality": "none",
+  "revision": 1,
+  "acceptance_criteria": [
+    "The digest renders the normalized v2 model",
+    "The dependency on the accepted normalized model is discharged"
+  ]
+}

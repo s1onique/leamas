@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-02",
+  "title": "FWL evolution: self-hosting adoption in Leamas",
+  "summary": "Leamas consumes its own ledger; canonical records version-controlled; runtime lock excluded.",
+  "kind": "task",
+  "lifecycle": "closed",
+  "acceptance": "accepted",
+  "priority": "P0",
+  "evidence_quality": "verified",
+  "owner": "act-factory-fwl-adoption",
+  "revision": 7,
+  "acceptance_criteria": [
+    "Leamas consumes its own ledger for ordinary engineering state",
+    "Canonical ledger records are version-controlled and runtime artifacts are excluded",
+    "The adoption contract is reusable by an independent consumer repository"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION",
+      "quality": "verified",
+      "class": "live_qualification",
+      "criterion": "Leamas consumes its own ledger for ordinary engineering state"
+    },
+    {
+      "evidence_id": "EV-FWL02-CANONICAL-STATE",
+      "quality": "verified",
+      "class": "structural",
+      "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
+    },
+    {
+      "evidence_id": "EV-FWL02-REUSE-BOUNDARY",
+      "quality": "verified",
+      "class": "review",
+      "criterion": "The adoption contract is reusable by an independent consumer repository"
+    }
+  ],
+  "accepted_by": "act-factory-fwl-adoption",
+  "acceptance_basis": "Adoption qualification artifact, canonical-state evidence and reuse-boundary evidence",
+  "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc"
+}

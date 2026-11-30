@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-06",
+  "title": "FWL evolution: minimal reusable adoption contract",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P0",
+  "evidence_quality": "none",
+  "revision": 1,
+  "acceptance_criteria": [
+    "A minimal executable adoption contract exists and is reusable",
+    "The contract addresses initialization, authority declaration, evidence discovery, scoped continuation, projection, suspension and single-writer restriction"
+  ]
+}

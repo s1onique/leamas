@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-14",
+  "title": "FWL evolution: productivity measurement without a telemetry platform",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P2",
+  "evidence_quality": "none",
+  "revision": 2,
+  "acceptance_criteria": [
+    "Productivity measurement starts without introducing a telemetry platform",
+    "No net productivity improvement is claimed without a comparable baseline"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-05"
+    }
+  ]
+}

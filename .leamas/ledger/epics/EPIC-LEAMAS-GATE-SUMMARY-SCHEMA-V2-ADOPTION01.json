@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-GATE-SUMMARY-SCHEMA-V2-ADOPTION01",
+  "title": "Gate-Summary Schema v2 Adoption",
+  "summary": "Versioned gate-summary contract, strict consumption, normalization, self-hosting, and downstream convergence.",
+  "priority": "P0",
+  "revision": 1,
+  "exit_criteria": [
+    "Every frozen valid and invalid v1 and v2 fixture is decided correctly",
+    "A published Leamas artifact containing v2 support exists"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-06A",
+  "title": "FWL-06.A: qualify minimal reusable adoption through self-hosting",
+  "summary": "Adoption contract published; canonical ledger initialized; schema compatibility boundary and epic creation path added.",
+  "kind": "task",
+  "lifecycle": "in_progress",
+  "acceptance": "pending",
+  "priority": "P0",
+  "evidence_quality": "none",
+  "owner": "act-factory-fwl-adoption",
+  "revision": 4,
+  "acceptance_criteria": [
+    "Leamas itself adopts the ledger and the adoption contract is qualified",
+    "The independent-continuation witness is executed, or reported NOT_EXECUTED with the blocker retained"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02"
+    }
+  ]
+}

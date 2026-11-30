@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "act_id": "ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01",
+  "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A",
+  "item_ids": [
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A"
+  ],
+  "title": "FWL cross-project adoption: self-hosting qualification",
+  "verdict": "closed",
+  "revision": 1,
+  "terminal_disposition": "PARTIAL_ADOPTION_WITH_NAMED_BLOCKERS",
+  "retained_obligation": "pending"
+}

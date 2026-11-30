@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "evidence_id": "EV-FWL02-CANONICAL-STATE",
+  "kind": "file",
+  "title": "Canonical ledger state and runtime exclusion evidence",
+  "relative_path": "build/fwl-adoption/criterion-canonical-state.md",
+  "sha256": "4a337baed96c6b9d81b8c601339f80431d4686feac026ebcfa5e328224b90565",
+  "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+  "quality": "verified",
+  "revision": 1,
+  "class": "structural",
+  "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded",
+  "byte_size": 3438,
+  "verified": true
+}

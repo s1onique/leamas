@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "title": "Factory Work Ledger evolution",
+  "summary": "Evolution of the Factory Work Ledger domain, its adoption contract and its cross-project qualification.",
+  "priority": "P0",
+  "revision": 1,
+  "exit_criteria": [
+    "The FWL evolution obligations are represented in the native ledger",
+    "The adoption contract is reusable by an independent consumer repository"
+  ]
+}

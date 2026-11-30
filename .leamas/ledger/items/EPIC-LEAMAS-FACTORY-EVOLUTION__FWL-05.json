@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-05",
+  "title": "FWL evolution: operational overhead measurement",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P1",
+  "evidence_quality": "none",
+  "revision": 2,
+  "acceptance_criteria": [
+    "Ledger CLI invocation counts and elapsed times are measured",
+    "One-time adoption cost is separated from routine maintenance cost"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-09"
+    }
+  ]
+}

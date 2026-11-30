@@ -29,3 +29,8 @@ internal/execution/testdata/testhelper/main
 # Ignore detached evidence root if it exists at repo root
 /leamas
 /.factory/closure-evidence/
+
+# Factory Work Ledger: the canonical records are version-controlled
+# engineering state, but the advisory lock file is a RUNTIME artifact.
+# It must never enter version control.
+/.leamas/ledger/.lock

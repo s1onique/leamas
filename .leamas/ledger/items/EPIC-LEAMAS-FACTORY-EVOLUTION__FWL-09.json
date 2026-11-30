@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-09",
+  "title": "FWL evolution: context-efficiency baseline",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P1",
+  "evidence_quality": "none",
+  "revision": 2,
+  "acceptance_criteria": [
+    "The scoped bootstrap payload size is measured",
+    "The ordinary startup payload includes mandatory workflow instructions"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A"
+    }
+  ]
+}
