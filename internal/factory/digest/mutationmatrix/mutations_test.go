@@ -175,5 +175,22 @@ func mutations() []mutation {
 			pkg:     "internal/factory/digest",
 			witness: "TestW3_TwelveFilesRejectedByPerFileBudgetAreReported",
 		},
+		{
+			// CORRECTION-02 (W1): the predecessor renderer
+			// DOUBLE-CHARGED every acquired file: it subtracted the
+			// collector's ESTIMATED aggregate from the acquisition
+			// allowance and then charged the ACTUAL acquired bytes
+			// again. The mutation restores the double-charge
+			// initialisation, so the O01 witness MUST fail.
+			//
+			// The mutation is the NON-VACUITY witness of the overlay
+			// accounting correction.
+			id:          "restore-overlay-double-charge-initialisation",
+			file:        "internal/factory/digest/evidence_overlay_render.go",
+			old:         `			remaining := MaxEvidenceAggregateBytes`,
+			replacement: `			remaining := MaxEvidenceAggregateBytes - overlay.Aggregated`,
+			pkg:         "internal/factory/digest",
+			witness:     "TestW1_O01_SixUnchangedOneMiBFilesAreAllPublished",
+		},
 	}
 }

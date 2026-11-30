@@ -4,14 +4,22 @@
 // harness REJECTS the failure kinds that are NOT genuine mutation
 // detections.
 //
-// CORRECTION-01 (W2). The three negative controls are:
+// CORRECTION-02 (W2). The FIVE mandatory negative controls are:
 //
-//  1. a syntactically INVALID mutation -> COMPILATION_FAILURE
-//  2. a mutation whose named witness DOES NOT EXIST ->
-//     TEST_SELECTION_FAILURE
-//  3. an EXECUTION INFRASTRUCTURE failure -> INFRASTRUCTURE_FAILURE
+//  1. a syntactically INVALID mutation    -> COMPILATION_FAILURE
+//  2. a mutation whose named witness DOES NOT EXIST
+//     -> TEST_SELECTION_FAILURE
+//  3. an ACTUAL infrastructure failure    -> INFRASTRUCTURE_FAILURE
+//  4. an UNEXPECTED witness panic         -> PANIC
+//  5. an UNRELATED fixture assertion failure
+//     -> EXPECTED_BEHAVIORAL_ASSERTION
+//     of the WRONG witness
 //
 // None of them may be reported as a detected mutation.
+//
+// The controls use the SAME evaluation authority as the ordinary
+// mutation execution (`evaluate` -> `evaluateWith`), so a failure
+// cannot be classified differently in the two paths.
 package mutationmatrix
 
 import (
@@ -77,21 +85,44 @@ func TestNegativeControl_MissingWitnessIsNotADetection(t *testing.T) {
 }
 
 // TestNegativeControl_InfrastructureFailureIsNotADetection proves that
-// an execution infrastructure failure is classified as an
+// an ACTUAL execution infrastructure failure is classified as an
 // INFRASTRUCTURE FAILURE and is NOT counted as a detection.
+//
+// CORRECTION-02 (W2): the control requires EXACTLY the
+// infrastructure classification. The predecessor accepted a
+// COMPILATION failure as well, so the control did not actually
+// exercise the infrastructure path.
 //
 // The infrastructure failure is injected by removing the Go toolchain
 // from the environment of the evaluation: the harness must refuse to
 // interpret the resulting spawn failure as a detection.
+//
+// CORRECTION-02 (W2): the environment is broken in a way that makes
+// the TOOLCHAIN ITSELF unusable, so the failure is a genuine
+// EXECUTION INFRASTRUCTURE failure and not a compilation failure of
+// the mutated source. The predecessor accepted a COMPILATION failure
+// as well, so the control did not actually exercise the
+// infrastructure path.
 func TestNegativeControl_InfrastructureFailureIsNotADetection(t *testing.T) {
 	source := repoRoot(t)
 	isolated := t.TempDir()
 	copyTree(t, source, isolated)
 
+	// A GOROOT that does not exist makes the Go toolchain fail to
+	// start its own build. The toolchain process IS spawned, but it
+	// cannot perform a build, so the harness observes a broken
+	// execution environment.
 	res := evaluateWithEnv(t, isolated, "internal/factory/digest",
 		"TestWitness_B01_AggregateExceeds256KiB_AllPatchesIncluded",
-		[]string{"PATH=/nonexistent-toolchain-directory"})
-	if res.FailureKind != kindInfra && res.FailureKind != kindCompile {
+		[]string{
+			"PATH=/nonexistent-toolchain-directory",
+			"GOROOT=/nonexistent-goroot",
+			"GOPATH=/nonexistent-gopath",
+			"GOMODCACHE=/nonexistent-gomodcache",
+			"GOCACHE=/nonexistent-gocache",
+			"HOME=/nonexistent-home",
+		})
+	if res.FailureKind != kindInfra {
 		t.Fatalf("negative control violated: the infrastructure failure "+
 			"was classified as %s, want %s.\n%s",
 			res.FailureKind, kindInfra, describe("infra", res))

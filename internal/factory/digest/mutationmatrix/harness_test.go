@@ -34,6 +34,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -54,9 +56,18 @@ const (
 	// run.
 	kindSelection failureKind = "TEST_SELECTION_FAILURE"
 
-	// kindAssertion means the named witness RAN and FAILED. It is the
-	// ONLY kind that counts as a detected mutation.
+	// kindAssertion means the named witness RAN and FAILED an
+	// assertion. It is the ONLY kind that counts as a detected
+	// mutation.
 	kindAssertion failureKind = "EXPECTED_BEHAVIORAL_ASSERTION"
+
+	// kindPanic means the named witness PANICKED.
+	//
+	// CORRECTION-02 (W2): a panic aborts the test binary, so the
+	// `--- FAIL: <witness>` marker that Go prints for a panicking
+	// test proves NOTHING about a behavioural assertion. A panic is
+	// therefore NEVER a detected mutation.
+	kindPanic failureKind = "PANIC"
 
 	// kindTimeout means the witness did not finish in time.
 	kindTimeout failureKind = "TIMEOUT"
@@ -100,7 +111,11 @@ type stateResult struct {
 //
 // ONLY an expected behavioural assertion failure of the NAMED witness
 // counts. A compilation failure, a vet failure, a missing test, a
-// timeout and an infrastructure failure NEVER count.
+// panic, a timeout and an infrastructure failure NEVER count.
+//
+// CORRECTION-02 (W2): the PANIC is explicitly excluded, because Go
+// prints the named test's FAIL marker for a panicking test even
+// though the panic proves nothing about a behavioural assertion.
 func (r stateResult) detected() bool {
 	return r.CompileOK && r.VetOK && r.WitnessExecuted &&
 		!r.WitnessPassed && r.FailureKind == kindAssertion
@@ -116,11 +131,52 @@ const harnessTimeout = 20 * time.Minute
 // reported as exit status -1 with timedOut=false, so the caller can
 // classify it as an INFRASTRUCTURE failure.
 func runGo(dir string, args ...string) (string, int, bool) {
+	return runGoPhase(dir, nil, args...)
+}
+
+// runGoEnv runs a Go toolchain command with an OVERRIDDEN environment.
+//
+// It exists so the negative controls can inject an EXECUTION
+// INFRASTRUCTURE failure deterministically.
+func runGoEnv(dir string, env []string, args ...string) (string, int, bool) {
+	return runGoPhase(dir, env, args...)
+}
+
+// runGoPhase is the SINGLE Go toolchain invocation seam.
+//
+// A nil `env` means "inherit the current environment". A non-nil
+// `env` REPLACES the environment, which is how the negative controls
+// remove the toolchain from PATH and deterministically produce an
+// execution infrastructure failure.
+//
+// CORRECTION-02 (W2): the toolchain binary is resolved THROUGH the
+// effective environment's PATH. When the environment does not carry a
+// usable PATH, the toolchain CANNOT BE SPAWNED at all and the
+// invocation reports exit status -1, which the evaluator classifies
+// as an INFRASTRUCTURE failure. The infrastructure path is therefore
+// genuinely exercised, not merely approximated by a broken build.
+func runGoPhase(dir string, env []string, args ...string) (string, int, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), harnessTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", args...)
+
+	// The effective environment of the child process.
+	childEnv := os.Environ()
+	if env != nil {
+		childEnv = env
+	}
+	childEnv = append(childEnv, "CGO_ENABLED=0")
+
+	// Resolve the toolchain through the EFFECTIVE PATH.
+	goBin, lookErr := lookPathIn(childEnv, "go")
+	if lookErr != nil {
+		// The toolchain cannot be started: this is an execution
+		// infrastructure failure.
+		return "toolchain unavailable: " + lookErr.Error(), -1, false
+	}
+
+	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	cmd.Env = childEnv
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
 		return string(out), -1, true
@@ -135,28 +191,36 @@ func runGo(dir string, args ...string) (string, int, bool) {
 	return string(out), -1, false
 }
 
-// runGoEnv runs a Go toolchain command with an OVERRIDDEN environment.
+// lookPathIn resolves `name` through the PATH carried by `env`.
 //
-// It exists so the negative controls can inject an EXECUTION
-// INFRASTRUCTURE failure deterministically.
-func runGoEnv(dir string, env []string, args ...string) (string, int, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), harnessTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", args...)
-	cmd.Dir = dir
-	cmd.Env = append(env, "CGO_ENABLED=0")
-	out, err := cmd.CombinedOutput()
-	if ctx.Err() == context.DeadlineExceeded {
-		return string(out), -1, true
+// It exists so the negative controls can remove the Go toolchain from
+// the effective PATH and produce a genuine SPAWN failure.
+func lookPathIn(env []string, name string) (string, error) {
+	pathValue := ""
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			pathValue = strings.TrimPrefix(kv, "PATH=")
+			break
+		}
 	}
-	if err == nil {
-		return string(out), 0, false
+	if pathValue == "" {
+		return "", errors.New("PATH is not set in the effective environment")
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return string(out), exitErr.ExitCode(), false
+	for _, dir := range filepath.SplitList(pathValue) {
+		if dir == "" {
+			continue
+		}
+		candidate := filepath.Join(dir, name)
+		info, err := os.Stat(candidate)
+		if err != nil || info.IsDir() {
+			continue
+		}
+		if info.Mode().Perm()&0o111 == 0 {
+			continue
+		}
+		return candidate, nil
 	}
-	return string(out), -1, false
+	return "", fmt.Errorf("executable %q not found in PATH %q", name, pathValue)
 }
 
 // bounded truncates a diagnostic output.
