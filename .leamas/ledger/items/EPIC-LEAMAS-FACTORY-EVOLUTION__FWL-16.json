@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-16",
+  "title": "FWL evolution: widen the portable adoption contract to a second independent consumer repository",
+  "summary": "Explicit follow-up obligation created by ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02. It retains the WIDER multi-consumer portability ambition without making it a prerequisite of the bounded qualification.",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P2",
+  "evidence_quality": "none",
+  "revision": 4,
+  "acceptance_criteria": [
+    "A second genuinely independent consumer repository adopts the adoption contract",
+    "The second-consumer qualification is executed in that repository, not inferred from the first consumer"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06C",
+      "note": "The bounded portability qualification (FWL-06C) precedes the wider multi-consumer portability obligation."
+    }
+  ],
+  "correction_actor": "act-factory-fwl-adoption-amendment-02"
+}

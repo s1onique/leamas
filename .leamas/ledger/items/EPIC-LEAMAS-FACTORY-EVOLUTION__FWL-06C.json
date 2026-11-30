@@ -8,14 +8,16 @@
   "acceptance": "pending",
   "priority": "P1",
   "evidence_quality": "none",
-  "revision": 2,
+  "revision": 6,
   "acceptance_criteria": [
-    "Portability is demonstrated across at least two independent consumer repositories"
+    "Portability is demonstrated in at least one genuinely independent consumer repository, initially Kurchatov"
   ],
   "dependencies": [
     {
       "kind": "blocks",
       "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06B"
     }
-  ]
+  ],
+  "correction_actor": "act-factory-fwl-adoption-amendment-02",
+  "correction_note": "The operator scope decision fixes the initial portability scope as Leamas plus ONE independent consumer repository, initially Kurchatov. A second consumer is NOT required; the wider ambition is retained as FWL-16."
 }

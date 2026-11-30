@@ -8,7 +8,7 @@
   "acceptance": "pending",
   "priority": "P0",
   "evidence_quality": "none",
-  "revision": 2,
+  "revision": 6,
   "acceptance_criteria": [
     "An independent consumer repository adopts the ledger contract without Leamas-specific knowledge",
     "The portability qualification is executed, not assumed"
@@ -16,8 +16,17 @@
   "dependencies": [
     {
       "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06B",
+      "note": "The controlled independent-consumer qualification (K) precedes the portable adoption-contract acceptance (P)."
+    }
+  ],
+  "withdrawn_relations": [
+    {
+      "kind": "blocks",
       "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A",
       "note": "Adoption correctness precedes the cross-project portability qualification."
     }
-  ]
+  ],
+  "correction_actor": "act-factory-fwl-adoption-amendment-02",
+  "correction_note": "The cross-project portability qualification (P) now waits for FWL-06B (K), the controlled independent-consumer qualification. The FWL-06A edge is withdrawn and conserved in the withdrawn-relations history."
 }

@@ -6,12 +6,14 @@
   "summary": "Recovered from the supervisory inventory by ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01; scope-qualified as deferred.",
   "kind": "task",
   "lifecycle": "open",
-  "acceptance": "pending",
+  "acceptance": "deferred",
   "priority": "P2",
   "evidence_quality": "none",
-  "revision": 1,
+  "revision": 3,
   "acceptance_criteria": [
     "An interface exposes the canonical authority without becoming a second authority",
     "The deferred scope is explicit and names its minimum corrective prerequisite"
-  ]
+  ],
+  "correction_actor": "act-factory-fwl-adoption-amendment-02",
+  "correction_note": "Deferred in the actual native deferred state, not only in the title. Minimum corrective prerequisite: an executed design for a read-only interface over the canonical records with no independent acceptance path."
 }

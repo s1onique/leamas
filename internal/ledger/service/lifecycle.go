@@ -79,6 +79,15 @@ type ClaimOptions struct {
 // explicit, bounded release or transfer operation (see
 // TransferOwnership). A claim that names a different owner than the stored
 // one is rejected.
+//
+// A claim is a MUTATION THAT GRANTS EXECUTION AUTHORITY: it moves the item
+// into execution. It therefore consults the SAME current execution authority
+// that the readiness gate consults. A claim whose mandatory current
+// prerequisites are not authorized is REFUSED: the canonical state is
+// conserved and the item never enters execution.
+//
+// The historical acceptance of a prerequisite is NOT sufficient: the
+// supporting artifact must be available NOW.
 func (s *Service) Claim(txID string, opts ClaimOptions) (domain.WorkItem, error) {
 	var updated domain.WorkItem
 	err := s.mutate(txID, func(l domain.Ledger, m *store.Mutation) error {
@@ -95,6 +104,13 @@ func (s *Service) Claim(txID string, opts ClaimOptions) (domain.WorkItem, error)
 		if item.Owner != "" && item.Owner != opts.Owner {
 			return fmt.Errorf("%w: %s is owned by %q; use an explicit ownership transfer",
 				ErrOwnershipTransferRequired, opts.ScopedID.String(), item.Owner)
+		}
+		// The claim grants execution authority, so it consults the
+		// CURRENT execution authority of every mandatory prerequisite.
+		if blockers := domain.CurrentExecutionBlockers(s.RepoRoot(), l, item); len(blockers) > 0 {
+			return fmt.Errorf("%w: %s cannot be claimed: %s",
+				ErrPrerequisiteNotAuthorized, opts.ScopedID.String(),
+				strings.Join(blockers, "; "))
 		}
 		item.Owner = opts.Owner
 		if item.Lifecycle == domain.LifecycleOpen {

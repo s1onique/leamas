@@ -318,51 +318,20 @@ During an adoption, therefore:
 - Do not run a recovery while a writer is active.
 - Do not copy a ledger root between repositories while it is being written.
 
-## 11. Adoption Checklist
 
-The checklist is EXECUTABLE against an eligible consumer repository. It is
-also REPEATABLE: repeating it against an already-adopted repository must not
-accumulate duplicate configuration.
+## 11. The Adoption Procedure
 
-```bash
-# 1. Obtain the executable deterministically and record its identity.
-#    Record the EXECUTABLE digest, not only the reported commit string.
-leamas version
-shasum -a 256 "$(command -v leamas)"
+The ordinary adoption procedure is EXECUTABLE and lives in its own
+document: [work-ledger-adoption-procedure.md](./work-ledger-adoption-procedure.md).
 
-# 2. Initialize the canonical records (guarded; refuses a populated root).
-#    Repeating this step against an initialized repository REFUSES and
-#    changes no byte. It is therefore safe to repeat.
-leamas ledger init
-
-# 3. Exclude the runtime artifact. APPEND, never overwrite: an existing
-#    .gitignore must keep every other entry.
-grep -qxF '.leamas/ledger/.lock' .gitignore 2>/dev/null \
-  || printf '.leamas/ledger/.lock\n' >> .gitignore
-
-# 4. Reconcile the source obligation inventory against the canonical
-#    records BEFORE the authoritative cutover. The reconciliation must be
-#    complete: no unmapped objective, no unsupported substitution.
-leamas ledger reconcile --source <source-board.json>
-
-# 5. Validate the canonical state.
-leamas ledger validate
-
-# 6. Commit the canonical records.
-git add .leamas/ledger .gitignore
-git commit -m "adopt the Factory Work Ledger"
-
-# 7. Declare the authority in the agent context files (AGENTS.md).
-#    See the adoption section of this document.
-```
-
-Steps 2 through 5 are safe to repeat: step 2 refuses, step 3 is guarded by
-the `grep -qxF` test, and steps 4 and 5 are read-only. Step 6 is the
-authoritative cutover, and it happens only AFTER the reconciliation and the
-validation have passed.
-
-**Suspension does not authorize dual writing.** If the adoption is suspended
-mid-procedure, stop the mutating operations; do not run a second writer.
+It covers the whole procedure, including the steps that this contract does
+not restate: obtaining the executable from an exact qualified source,
+deterministic executable selection, initialization of a previously eligible
+repository, NATIVE CREATION OR IMPORT of the current engineering
+obligations, reconciliation against the actual source inventory, validation
+and evidence durability, the authority declaration and the cutover, repeat
+execution against an already adopted repository, and procedural suspension
+without dual writing.
 
 ## 12. Reuse Boundary
 
@@ -392,6 +361,7 @@ portable is not evidence that it was adopted.
 - [work-ledger-migration.md](./work-ledger-migration.md) — historical migration
 - [work-ledger-interchange.md](./work-ledger-interchange.md) — migration interchange
 - [ADR-0007](../adr/0007-factory-work-ledger.md) — the decision record
+- [work-ledger-adoption-procedure.md](./work-ledger-adoption-procedure.md) — the executable adoption procedure
 - [work-ledger-operational-safety.md](./work-ledger-operational-safety.md) — the operational-safety contract
 - [fwl-supervisory-identity-map.md](./fwl-supervisory-identity-map.md) — the supervisory-to-native identity map
 - [fwl-dependency-reconciliation.md](./fwl-dependency-reconciliation.md) — the dependency and ready-work reconciliation

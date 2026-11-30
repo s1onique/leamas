@@ -68,7 +68,25 @@ type BoardStats struct {
 //
 // Archived records are excluded from the operational board but remain
 // discoverable through the list/show commands.
+//
+// It is the HISTORICAL PROJECTION of the board: it never touches the
+// filesystem. Use BuildBoardWithArtifacts for the CURRENT AUTHORITY
+// PROJECTION.
 func BuildBoard(l Ledger) Board {
+	return buildBoard("", l)
+}
+
+// BuildBoardWithArtifacts renders the compact operational board, taking the
+// CURRENT availability of the supporting artifacts into account.
+//
+// It is the CURRENT AUTHORITY PROJECTION: the blockers it reports agree with
+// the current execution authority.
+func BuildBoardWithArtifacts(repoRoot string, l Ledger) Board {
+	return buildBoard(repoRoot, l)
+}
+
+// buildBoard is the shared implementation of the board projection.
+func buildBoard(repoRoot string, l Ledger) Board {
 	board := Board{SchemaVersion: LedgerSchemaVersion}
 
 	live := make([]WorkItem, 0, len(l.Items))
@@ -116,7 +134,7 @@ func BuildBoard(l Ledger) Board {
 				Priority:   it.Priority,
 				Quality:    it.Quality,
 				Owner:      it.Owner,
-				Blockers:   BlockersFor(l, it),
+				Blockers:   BlockersForWithArtifacts(repoRoot, l, it),
 				Evidence:   len(it.Evidence),
 				// The NORMALIZED source lifecycle keeps an unresolved
 				// source status distinguishable from an intentional
@@ -166,7 +184,7 @@ func statsFor(items []WorkItem) BoardStats {
 // satisfies the prerequisite: the blocker report and the readiness
 // projection can never disagree.
 func BlockersFor(l Ledger, it WorkItem) []string {
-	return blockersFor("", l, it)
+	return blockersFor("", l, it, false)
 }
 
 // BlockersForWithArtifacts returns the blocker explanations, taking the
@@ -179,11 +197,16 @@ func BlockersFor(l Ledger, it WorkItem) []string {
 // The repository root may be empty: with an empty root the projection is the
 // pure canonical one.
 func BlockersForWithArtifacts(repoRoot string, l Ledger, it WorkItem) []string {
-	return blockersFor(repoRoot, l, it)
+	return blockersFor(repoRoot, l, it, true)
 }
 
 // blockersFor is the shared implementation of the blocker projection.
-func blockersFor(repoRoot string, l Ledger, it WorkItem) []string {
+//
+// The prerequisite authority is selected by the CONTRACT of the caller: the
+// HISTORICAL PROJECTION uses the pure canonical authority, the CURRENT
+// AUTHORITY PROJECTION uses the artifact-aware authority and never falls
+// back.
+func blockersFor(repoRoot string, l Ledger, it WorkItem, current bool) []string {
 	var blockers []string
 	// The EXPLICIT blockers the source declared are conserved verbatim and
 	// reported here: a blocker the source stated is visible in the
@@ -200,7 +223,11 @@ func blockersFor(repoRoot string, l Ledger, it WorkItem) []string {
 			blockers = append(blockers, fmt.Sprintf("unresolved dependency %s", dep.Ref.String()))
 			continue
 		}
-		if !currentlyAuthorizedFor(repoRoot, l, other) {
+		authorized := CurrentlyAuthorized(l, other)
+		if current {
+			authorized = CurrentlyAuthorizedWithArtifacts(repoRoot, l, other)
+		}
+		if !authorized {
 			blockers = append(blockers, fmt.Sprintf(
 				"dependency %s is %s", other.Scoped().String(), string(other.Acceptance)))
 		}

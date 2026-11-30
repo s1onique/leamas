@@ -6,11 +6,10 @@
   "relative_path": "docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01/adoption-qualification.md",
   "sha256": "0babba554cd75792ebf433700474057cf6300a836e975fc770027b5416b13c00",
   "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
-  "quality": "verified",
-  "revision": 1,
+  "quality": "referenced",
+  "revision": 3,
   "class": "live_qualification",
-  "criterion": "Leamas consumes its own ledger for ordinary engineering state",
   "byte_size": 2793,
   "source_head": "9b89e9d024985d3345c4e8affe07f54d32d487a2",
-  "verified": true
+  "withdrawn_criterion": "Leamas consumes its own ledger for ordinary engineering state"
 }

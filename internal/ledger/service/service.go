@@ -48,6 +48,14 @@ var (
 	// incorrect or unavailable artifact never acquires verified integrity.
 	ErrEvidenceVerificationFailed = errors.New("evidence artifact verification failed")
 
+	// ErrPrerequisiteNotAuthorized is returned when a mutation that grants
+	// execution authority is attempted while the mandatory current
+	// prerequisites are not authorized.
+	//
+	// The historical acceptance of a prerequisite is conserved, but it is
+	// not sufficient: the supporting artifact must be available NOW.
+	ErrPrerequisiteNotAuthorized = errors.New("mandatory prerequisite is not currently authorized")
+
 	// ErrCorrectionAuthorityRequired is returned when a correction is
 	// attempted without an explicit acting authority. The ledger never
 	// corrects an engineering record on its own authority.
@@ -225,117 +233,6 @@ func (s *Service) CreateItem(txID string, opts CreateItemOptions) (domain.WorkIt
 		return domain.WorkItem{}, err
 	}
 	return created, nil
-}
-
-// UpdateItemOptions describes a work-item mutation.
-type UpdateItemOptions struct {
-	ScopedID    domain.ScopedItemID
-	ExpectedRev int
-	Title       *string
-	Summary     *string
-	Kind        *domain.ItemKind
-	Lifecycle   *domain.LifecycleState
-	// Acceptance is a REQUEST. It is never honoured by the generic update
-	// path: the acceptance authority is exercised by the explicit Accept
-	// operation only.
-	Acceptance   *domain.AcceptanceState
-	Priority     *domain.Priority
-	Quality      *domain.EvidenceQuality
-	Owner        *string
-	Criteria     []string
-	ExitCriteria []string
-	RequiresLive *bool
-}
-
-// UpdateItem mutates a work item under an optimistic concurrency check.
-//
-// Three rules constrain the mutation:
-//
-//   - an existing owner is never silently replaced. The transfer must be an
-//     explicit, bounded operation (see TransferOwnership);
-//   - a semantic no-op does not increment the revision and does not
-//     rewrite canonical state;
-//   - a generic lifecycle update may never HIDE an unresolved obligation.
-//     A work item whose acceptance obligation is still outstanding cannot
-//     be moved into the closed or archived state through this path: the
-//     generic update is not the operation that discharges an obligation.
-//     Closing or archiving unfinished work goes through the explicit
-//     acceptance or the explicit archival operation.
-func (s *Service) UpdateItem(txID string, opts UpdateItemOptions) (domain.WorkItem, error) {
-	var updated domain.WorkItem
-	err := s.mutate(txID, func(l domain.Ledger, m *store.Mutation) error {
-		it, ok := l.ItemByScoped(opts.ScopedID)
-		if !ok {
-			return fmt.Errorf("%w: %s", ErrNotFound, opts.ScopedID.String())
-		}
-		if err := checkRevision(opts.ExpectedRev, it.Revision); err != nil {
-			return err
-		}
-		if opts.Owner != nil && *opts.Owner != it.Owner && it.Owner != "" {
-			return fmt.Errorf("%w: %s is owned by %q; use an explicit ownership transfer",
-				ErrOwnershipTransferRequired, opts.ScopedID.String(), it.Owner)
-		}
-		before := it
-
-		// A SUPERSEDED record is never mutated into a live obligation
-		// again: its obligation lives on the superseding item. The
-		// generic update may therefore never change its acceptance state
-		// or the obligations the carrier conserves.
-		if err := checkSupersededRecordNotRewritten(it, opts); err != nil {
-			return err
-		}
-
-		if opts.Title != nil {
-			it.Title = *opts.Title
-		}
-		if opts.Summary != nil {
-			it.Summary = *opts.Summary
-		}
-		if opts.Kind != nil {
-			it.Kind = *opts.Kind
-		}
-		if opts.Lifecycle != nil {
-			if err := checkLifecycleDoesNotHideObligation(it, *opts.Lifecycle); err != nil {
-				return err
-			}
-			it.Lifecycle = *opts.Lifecycle
-		}
-		if opts.Acceptance != nil && *opts.Acceptance != it.Acceptance {
-			return fmt.Errorf("%w: acceptance cannot be set by a generic update; use the explicit acceptance operation",
-				ErrAcceptanceRejected)
-		}
-		if opts.Priority != nil {
-			it.Priority = *opts.Priority
-		}
-		if opts.Quality != nil {
-			it.Quality = *opts.Quality
-		}
-		if opts.Owner != nil {
-			it.Owner = *opts.Owner
-		}
-		if opts.Criteria != nil {
-			it.AcceptanceCriteria = opts.Criteria
-		}
-		if opts.ExitCriteria != nil {
-			it.ExitCriteria = opts.ExitCriteria
-		}
-		if opts.RequiresLive != nil {
-			it.RequiresLiveGate = *opts.RequiresLive
-		}
-		if domain.SameWorkItemContent(before, it) {
-			// A semantic no-op rewrites nothing: the revision stays and
-			// the canonical bytes are not touched.
-			updated = it
-			return nil
-		}
-		it.Revision++
-		updated = it
-		return m.PutItem(it)
-	})
-	if err != nil {
-		return domain.WorkItem{}, err
-	}
-	return updated, nil
 }
 
 // TransferOwnershipOptions describes an explicit ownership transfer.

@@ -8,7 +8,7 @@
   "acceptance": "pending",
   "priority": "P0",
   "evidence_quality": "none",
-  "revision": 2,
+  "revision": 7,
   "acceptance_criteria": [
     "An independent consumer repository adopts the contract",
     "The qualification is executed in that repository, not inferred from Leamas"
@@ -16,7 +16,16 @@
   "dependencies": [
     {
       "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+      "note": "Local adoption correctness (L) precedes the controlled independent-consumer qualification (K)."
+    }
+  ],
+  "withdrawn_relations": [
+    {
+      "kind": "blocks",
       "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A"
     }
-  ]
+  ],
+  "correction_actor": "act-factory-fwl-adoption-amendment-02",
+  "correction_note": "The controlled independent-consumer qualification (K) now waits for FWL-02 (L). The FWL-06A edge is withdrawn and conserved. I stays outstanding and mandatory for OVERALL qualification, but does not block the K pilot."
 }

@@ -95,7 +95,8 @@ func runLedgerEvidenceAdd(args []string) int {
 	class := fs.String("class", string(domain.EvidenceClassStructural), "evidence class (structural, live_qualification, review)")
 	criterion := fs.String("criterion", "", "acceptance criterion this evidence supports")
 	byteSize := fs.Int64("byte-size", 0, "declared artifact size in bytes")
-	sourceHead := fs.String("source-head", "", "repository/source HEAD the evidence was produced against")
+	sourceHead := fs.String("source-head", "", "tested source HEAD the evidence was produced against")
+	publicationHead := fs.String("publication-head", "", "repository HEAD that published the evidence artifact, when it differs from the tested source")
 	expectedRev := fs.Int("expect-revision", 0, "expected revision of the bound work item (required and positive when --item is given)")
 	jsonOut := fs.Bool("json", false, "output JSON")
 	if err := fs.Parse(args); err != nil {
@@ -113,18 +114,19 @@ func runLedgerEvidenceAdd(args []string) int {
 		return 1
 	}
 	created, err := ledgerService(*root).AddEvidence("ledger-evidence", service.AddEvidenceOptions{
-		EvidenceID:   domain.EvidenceID(*id),
-		Kind:         *kind,
-		Title:        *title,
-		RelativePath: *relPath,
-		SHA256:       *digest,
-		ItemID:       domain.ScopedItemID(*item),
-		Quality:      domain.EvidenceQuality(*quality),
-		Class:        domain.EvidenceClass(*class),
-		Criterion:    *criterion,
-		ByteSize:     *byteSize,
-		SourceHead:   *sourceHead,
-		ExpectedRev:  *expectedRev,
+		EvidenceID:      domain.EvidenceID(*id),
+		Kind:            *kind,
+		Title:           *title,
+		RelativePath:    *relPath,
+		SHA256:          *digest,
+		ItemID:          domain.ScopedItemID(*item),
+		Quality:         domain.EvidenceQuality(*quality),
+		Class:           domain.EvidenceClass(*class),
+		Criterion:       *criterion,
+		ByteSize:        *byteSize,
+		SourceHead:      *sourceHead,
+		PublicationHead: *publicationHead,
+		ExpectedRev:     *expectedRev,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)

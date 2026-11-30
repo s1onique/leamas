@@ -1,5 +1,9 @@
 # Range Digest — ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01
 
+This document is a **DIFFSTAT** of the committed range: the commit list, the
+file list and the per-file line-change stat. It is NOT a full patch digest:
+it carries no patch bodies and no file contents.
+
 ```text
 RANGE=f65dbb08665ffb44b18ba30dcf9d4222b4751fcf..HEAD
 ENTRY_HEAD=f65dbb08665ffb44b18ba30dcf9d4222b4751fcf

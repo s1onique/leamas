@@ -139,6 +139,7 @@ func SameEvidenceContent(a, b EvidenceRefRecord) bool {
 		a.ItemID != b.ItemID || a.Quality != b.Quality || a.Archived != b.Archived ||
 		a.Class != b.Class || a.Criterion != b.Criterion ||
 		a.ByteSize != b.ByteSize || a.SourceHead != b.SourceHead ||
+		a.PublicationHead != b.PublicationHead ||
 		a.Verified != b.Verified || a.VerifiedAt != b.VerifiedAt ||
 		a.WithdrawnCriterion != b.WithdrawnCriterion {
 		return false

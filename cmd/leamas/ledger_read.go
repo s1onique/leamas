@@ -77,6 +77,8 @@ func runLedgerShow(args []string) int {
 	fs := flag.NewFlagSet("show", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	root := fs.String("root", store.DefaultRoot, "ledger root directory")
+	historical := fs.Bool("historical", false,
+		"project the conserved HISTORICAL acceptance instead of the CURRENT execution authority")
 	jsonOut := fs.Bool("json", false, "output JSON")
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -90,7 +92,8 @@ func runLedgerShow(args []string) int {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	svc := ledgerService(*root)
+	l, err := svc.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
@@ -100,15 +103,38 @@ func runLedgerShow(args []string) int {
 		fmt.Fprintf(os.Stderr, "ERROR: work item not found: %s\n", scoped.String())
 		return 1
 	}
+	// The default projection is the CURRENT execution authority: it agrees
+	// with the readiness gate and distinguishes an unavailable artifact
+	// from a merely pending prerequisite. The historical projection is
+	// requested EXPLICITLY and is filesystem-independent.
+	blockers := domain.BlockersForWithArtifacts(svc.RepoRoot(), l, it)
+	if *historical {
+		blockers = domain.BlockersFor(l, it)
+	}
 	if *jsonOut {
-		emitJSON(map[string]any{"ok": true, "item": it, "blockers": domain.BlockersFor(l, it)})
+		emitJSON(map[string]any{
+			"ok":                    true,
+			"item":                  it,
+			"blockers":              blockers,
+			"projection":            projectionName(*historical),
+			"historically_accepted": domain.CurrentlyAuthorized(l, it),
+			"currently_authorized":  domain.CurrentlyAuthorizedWithArtifacts(svc.RepoRoot(), l, it),
+		})
 		return 0
 	}
-	printWorkItem(l, it)
+	printWorkItem(l, it, blockers)
 	return 0
 }
 
-func printWorkItem(l domain.Ledger, it domain.WorkItem) {
+// projectionName names the authority projection that produced a result.
+func projectionName(historical bool) string {
+	if historical {
+		return "historical"
+	}
+	return "current"
+}
+
+func printWorkItem(l domain.Ledger, it domain.WorkItem, blockers []string) {
 	fmt.Printf("id: %s\n", it.Scoped())
 	fmt.Printf("title: %s\n", it.Title)
 	fmt.Printf("kind: %s\n", it.Kind)
@@ -153,7 +179,7 @@ func printWorkItem(l domain.Ledger, it domain.WorkItem) {
 	for _, r := range it.Reopen {
 		fmt.Printf("reopen_condition: %s\n", r.Kind)
 	}
-	for _, b := range domain.BlockersFor(l, it) {
+	for _, b := range blockers {
 		fmt.Printf("blocker: %s\n", b)
 	}
 }
@@ -238,12 +264,13 @@ func runLedgerStats(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	svc := ledgerService(*root)
+	l, err := svc.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
 	}
-	stats := domain.Stats(l)
+	stats := domain.StatsWithArtifacts(svc.RepoRoot(), l)
 	if *jsonOut {
 		emitJSON(map[string]any{"ok": true, "stats": stats})
 		return 0
@@ -295,7 +322,8 @@ func runLedgerRender(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	svc := ledgerService(*root)
+	l, err := svc.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
@@ -303,15 +331,15 @@ func runLedgerRender(args []string) int {
 	var text string
 	switch *view {
 	case "board":
-		text = render.Board(l)
+		text = render.BoardWithArtifacts(svc.RepoRoot(), l)
 	case "epic":
 		text = render.EpicView(l, domain.EpicID(*epic))
 	case "workstream":
 		text = render.WorkstreamView(l, *workstream)
 	case "ready":
-		text = render.ReadyView(l, domain.ReadyOptions{})
+		text = render.ReadyViewWithArtifacts(svc.RepoRoot(), l, domain.ReadyOptions{})
 	case "blockers":
-		text = render.BlockersView(l)
+		text = render.BlockersViewWithArtifacts(svc.RepoRoot(), l)
 	case "history":
 		text = render.HistoryView(l)
 	case "authority":

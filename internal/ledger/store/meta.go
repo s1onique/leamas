@@ -77,6 +77,9 @@ func readMeta(root string) (Meta, error) {
 	if err := checkMetadataUnambiguous(data); err != nil {
 		return meta, err
 	}
+	if err := checkMetadataExactSchemaKey(data); err != nil {
+		return meta, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&meta); err != nil {
@@ -86,6 +89,75 @@ func readMeta(root string) (Meta, error) {
 		return meta, err
 	}
 	return meta, nil
+}
+
+// schemaVersionKey is the EXACT top-level member name that declares the
+// persisted wire format.
+//
+// It is spelled out here rather than derived from the struct tag so that the
+// exact-key check and the typed decode cannot drift apart.
+const schemaVersionKey = "schema_version"
+
+// checkMetadataExactSchemaKey refuses a metadata document whose schema
+// declaration is not spelled EXACTLY as the canonical key.
+//
+// The Go standard decoder matches object member names CASE-INSENSITIVELY and
+// lets the LAST matching member win. A typed decode therefore resolved these
+// documents silently:
+//
+//	{"schema_version":99,"SCHEMA_VERSION":1}   -> decoded as version 1
+//	{"SCHEMA_VERSION":1}                       -> decoded as version 1
+//	{"schema_version":1,"Schema_Version":1}    -> decoded as version 1
+//
+// The reader would then act on a schema version the writer never declared
+// under the canonical key. An aliased spelling is not a supported schema
+// declaration: it is REFUSED, never resolved.
+//
+// The check is an EXACT allowed top-level key check for schema v1. It does
+// not introduce a schema migration framework and it does not perform a
+// generic recursive scan: the metadata record of schema v1 declares exactly
+// one supported member.
+func checkMetadataExactSchemaKey(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	opening, err := dec.Token()
+	if err != nil {
+		// A syntactically invalid document is reported by the decoder
+		// itself, with the ordinary decode diagnostic.
+		return nil
+	}
+	delim, ok := opening.(json.Delim)
+	if !ok || delim != '{' {
+		// A non-object document is refused by the typed decode below.
+		return nil
+	}
+	seenSchemaKey := false
+	for dec.More() {
+		keyToken, err := dec.Token()
+		if err != nil {
+			return nil
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return nil
+		}
+		if key != schemaVersionKey {
+			return fmt.Errorf("%w: unknown field %q in the ledger metadata record; "+
+				"schema version %d requires exactly the member %q",
+				ErrAmbiguousMetadata, key, domain.LedgerSchemaVersion, schemaVersionKey)
+		}
+		seenSchemaKey = true
+		if err := skipMetadataValue(dec); err != nil {
+			return nil
+		}
+	}
+	if !seenSchemaKey {
+		return fmt.Errorf("%w: the ledger metadata record declares no %q member; "+
+			"schema version %d requires exactly the member %q",
+			ErrAmbiguousMetadata, schemaVersionKey, domain.LedgerSchemaVersion,
+			schemaVersionKey)
+	}
+	return nil
 }
 
 // requireMetadataEOF confirms that the decoder consumed exactly one JSON

@@ -74,6 +74,8 @@ func runLedgerUpdate(args []string) int {
 	criteria := repeatableStringFlag(fs, "criterion", "acceptance criterion (repeatable)")
 	exitCriteria := repeatableStringFlag(fs, "exit-criterion", "exit criterion (repeatable)")
 	live := fs.Bool("requires-live-gate", false, "acceptance requires a live qualification gate")
+	actor := fs.String("actor", "", "acting authority for a reconciliation of the declared obligations")
+	note := fs.String("note", "", "operator note for a reconciliation of the declared obligations")
 	jsonOut := fs.Bool("json", false, "output JSON")
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -83,8 +85,10 @@ func runLedgerUpdate(args []string) int {
 		return 1
 	}
 	opts := service.UpdateItemOptions{
-		ScopedID:    domain.ScopedItemID(*id),
-		ExpectedRev: *expectedRev,
+		ScopedID:        domain.ScopedItemID(*id),
+		ExpectedRev:     *expectedRev,
+		CorrectionActor: *actor,
+		CorrectionNote:  *note,
 	}
 	if *title != "" {
 		opts.Title = title

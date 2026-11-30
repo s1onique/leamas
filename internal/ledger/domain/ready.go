@@ -55,7 +55,7 @@ type ReadyOptions struct {
 // The epic and owner filters are selection controls. They narrow the result
 // set; they never authorize execution.
 func SelectReady(l Ledger, opts ReadyOptions) []ReadyItem {
-	return selectReady("", l, opts)
+	return selectReady("", l, opts, false)
 }
 
 // SelectReadyWithArtifacts returns the deterministic ready-work selection,
@@ -69,15 +69,16 @@ func SelectReady(l Ledger, opts ReadyOptions) []ReadyItem {
 // The repository root may be empty: with an empty root the selection is the
 // pure canonical selection.
 func SelectReadyWithArtifacts(repoRoot string, l Ledger, opts ReadyOptions) []ReadyItem {
-	return selectReady(repoRoot, l, opts)
+	return selectReady(repoRoot, l, opts, true)
 }
 
 // selectReady is the shared implementation of the ready-work selection.
 //
-// The repository root is the artifact-resolution root. An empty root means
-// the caller has no filesystem view, and the selection is the pure canonical
-// one.
-func selectReady(repoRoot string, l Ledger, opts ReadyOptions) []ReadyItem {
+// The repository root is the artifact-resolution root. The prerequisite
+// authority is selected by the CONTRACT of the caller: the HISTORICAL
+// PROJECTION uses the pure canonical authority, the CURRENT EXECUTION
+// AUTHORITY uses the artifact-aware authority and never falls back.
+func selectReady(repoRoot string, l Ledger, opts ReadyOptions, current bool) []ReadyItem {
 	candidates := make([]WorkItem, 0, len(l.Items))
 	for _, it := range l.Items {
 		if it.Archived {
@@ -89,7 +90,7 @@ func selectReady(repoRoot string, l Ledger, opts ReadyOptions) []ReadyItem {
 		if opts.Owner != "" && it.Owner != opts.Owner {
 			continue
 		}
-		if !isReady(repoRoot, l, it, opts.IncludeLiveGate) {
+		if !isReady(repoRoot, l, it, opts.IncludeLiveGate, current) {
 			continue
 		}
 		candidates = append(candidates, it)
@@ -136,58 +137,6 @@ func CurrentlyAuthorized(l Ledger, it WorkItem) bool {
 	return EvaluateAcceptance(l, it).Admissible
 }
 
-// CurrentlyAuthorizedWithArtifacts reports whether the item's acceptance is a
-// CURRENTLY VALID authority that may satisfy a downstream prerequisite,
-// taking the CURRENT availability of the supporting artifacts into account.
-//
-// It is the SAME acceptance authority, extended with the artifact-identity
-// check. The distinction it enforces is the one between:
-//
-//   - HISTORICAL registration-time verification: a conserved record. The
-//     evidence record keeps its verified flag and its declared identity.
-//   - CURRENT availability and CURRENT verification: a live property of the
-//     artifact. An artifact that was removed, modified or replaced no
-//     longer carries the declared identity.
-//
-// A downstream prerequisite must be satisfied by evidence that is available
-// NOW. An accepted item whose artifact is missing therefore does not
-// authorize its dependents, even though its historical acceptance record is
-// preserved on the item.
-//
-// The repository root may be empty: with an empty root the artifact check is
-// skipped and the verdict is the pure canonical verdict. An empty root is a
-// declaration that the caller has no filesystem view, never a claim that the
-// artifacts are present.
-func CurrentlyAuthorizedWithArtifacts(repoRoot string, l Ledger, it WorkItem) bool {
-	if it.Acceptance != AcceptanceAccepted {
-		return false
-	}
-	if !EvaluateAcceptance(l, it).Admissible {
-		return false
-	}
-	if repoRoot == "" {
-		return true
-	}
-	for _, ref := range it.Evidence {
-		rec, ok := l.EvidenceByID(ref.EvidenceID)
-		if !ok {
-			return false
-		}
-		if !rec.Verified {
-			return false
-		}
-		if rec.RelativePath == "" || rec.SHA256 == "" {
-			// The record declares no artifact: there is nothing to
-			// re-check, and it is not invalidated by artifact drift.
-			continue
-		}
-		if !RevalidateEvidence(repoRoot, rec).Valid {
-			return false
-		}
-	}
-	return true
-}
-
 // IsReady reports whether a work item is ready to be worked on.
 //
 // See SelectReady for the full contract.
@@ -196,7 +145,7 @@ func CurrentlyAuthorizedWithArtifacts(repoRoot string, l Ledger, it WorkItem) bo
 // IsReadyWithArtifacts when the CURRENT availability of the supporting
 // artifacts must also be qualified.
 func IsReady(l Ledger, it WorkItem, includeLiveGate bool) bool {
-	return isReady("", l, it, includeLiveGate)
+	return isReady("", l, it, includeLiveGate, false)
 }
 
 // IsReadyWithArtifacts reports whether a work item is ready to be worked on,
@@ -210,11 +159,22 @@ func IsReady(l Ledger, it WorkItem, includeLiveGate bool) bool {
 // The repository root may be empty: with an empty root the verdict is the
 // pure canonical verdict.
 func IsReadyWithArtifacts(repoRoot string, l Ledger, it WorkItem, includeLiveGate bool) bool {
-	return isReady(repoRoot, l, it, includeLiveGate)
+	return isReady(repoRoot, l, it, includeLiveGate, true)
 }
 
 // isReady is the shared implementation of the readiness gate.
-func isReady(repoRoot string, l Ledger, it WorkItem, includeLiveGate bool) bool {
+//
+// The prerequisite authority is selected by the CONTRACT of the caller, not
+// by the incidental presence of a repository root:
+//
+//   - the HISTORICAL PROJECTION uses the pure canonical authority;
+//   - the CURRENT EXECUTION AUTHORITY uses the artifact-aware authority and
+//     NEVER falls back.
+//
+// The two are distinguished by an explicit flag, so an unavailable
+// repository root can never silently select the historical semantics for a
+// caller that asked for the current ones.
+func isReady(repoRoot string, l Ledger, it WorkItem, includeLiveGate bool, current bool) bool {
 	if it.Archived {
 		return false
 	}
@@ -253,21 +213,44 @@ func isReady(repoRoot string, l Ledger, it WorkItem, includeLiveGate bool) bool 
 			// precondition.
 			return false
 		}
-		if !currentlyAuthorizedFor(repoRoot, l, other) {
+		if current {
+			if !CurrentlyAuthorizedWithArtifacts(repoRoot, l, other) {
+				return false
+			}
+			continue
+		}
+		if !CurrentlyAuthorized(l, other) {
 			return false
 		}
 	}
 	return true
 }
 
-// currentlyAuthorizedFor is the downstream-prerequisite authority.
+// CurrentExecutionBlockers returns the reasons why the item may not be
+// executed NOW.
 //
-// It prefers the artifact-aware authority when the caller has a repository
-// root, and falls back to the pure canonical authority otherwise.
-func currentlyAuthorizedFor(repoRoot string, l Ledger, other WorkItem) bool {
-	if repoRoot == "" {
-		return CurrentlyAuthorized(l, other)
-	}
+// It is the CURRENT EXECUTION AUTHORITY view of the blockers: the mandatory
+// prerequisites must carry a current, artifact-backed authority. An
+// unavailable artifact-resolution root is a blocker, never a silent
+// authorization.
+//
+// The historical projection is available through BlockersFor.
+func CurrentExecutionBlockers(repoRoot string, l Ledger, it WorkItem) []string {
+	return blockersFor(repoRoot, l, it, true)
+}
+
+// prerequisiteAuthorized is the downstream-prerequisite authority.
+//
+// The HISTORICAL PROJECTION uses the pure canonical authority: it is
+// filesystem-independent and reports the CONSERVED historical acceptance.
+//
+// The CURRENT EXECUTION AUTHORITY uses the artifact-aware authority. It
+// NEVER falls back: an unavailable artifact-resolution root does not
+// authorize execution.
+//
+// The two projections are selected by the CONTRACT of the caller, never by
+// the incidental presence of a root.
+func prerequisiteAuthorized(repoRoot string, l Ledger, other WorkItem) bool {
 	return CurrentlyAuthorizedWithArtifacts(repoRoot, l, other)
 }
 
@@ -298,7 +281,25 @@ type LedgerStats struct {
 }
 
 // Stats computes the deterministic ledger statistics.
+//
+// It is the HISTORICAL PROJECTION of the statistics: it never touches the
+// filesystem. Use StatsWithArtifacts for the CURRENT AUTHORITY PROJECTION.
 func Stats(l Ledger) LedgerStats {
+	return statsWithArtifacts("", l)
+}
+
+// StatsWithArtifacts computes the deterministic ledger statistics, taking the
+// CURRENT availability of the supporting artifacts into account.
+//
+// It is the CURRENT AUTHORITY PROJECTION: the ready and blocked counts agree
+// with the current execution authority.
+func StatsWithArtifacts(repoRoot string, l Ledger) LedgerStats {
+	return statsWithArtifacts(repoRoot, l)
+}
+
+// statsWithArtifacts is the shared implementation of the statistics
+// projection.
+func statsWithArtifacts(repoRoot string, l Ledger) LedgerStats {
 	s := LedgerStats{
 		SchemaVersion: LedgerSchemaVersion,
 		Epics:         len(l.Epics),
@@ -331,7 +332,7 @@ func Stats(l Ledger) LedgerStats {
 		if it.SupersededBy != "" {
 			s.Superseded++
 		}
-		if len(BlockersFor(l, it)) > 0 {
+		if len(BlockersForWithArtifacts(repoRoot, l, it)) > 0 {
 			s.Blocked++
 		}
 	}
@@ -339,7 +340,7 @@ func Stats(l Ledger) LedgerStats {
 		s.Workstreams = append(s.Workstreams, string(e))
 	}
 	sort.Strings(s.Workstreams)
-	s.Ready = len(SelectReady(l, ReadyOptions{}))
+	s.Ready = len(SelectReadyWithArtifacts(repoRoot, l, ReadyOptions{}))
 
 	return s
 }

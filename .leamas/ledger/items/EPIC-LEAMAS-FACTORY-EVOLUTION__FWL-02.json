@@ -8,13 +8,12 @@
   "lifecycle": "open",
   "acceptance": "pending",
   "priority": "P0",
-  "evidence_quality": "verified",
+  "evidence_quality": "none",
   "owner": "act-factory-fwl-adoption",
-  "revision": 13,
+  "revision": 30,
   "acceptance_criteria": [
     "Leamas consumes its own ledger for ordinary engineering state",
-    "Canonical ledger records are version-controlled and runtime artifacts are excluded",
-    "The adoption contract is reusable by an independent consumer repository"
+    "Canonical ledger records are version-controlled and runtime artifacts are excluded"
   ],
   "evidence": [
     {
@@ -24,7 +23,7 @@
       "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
     },
     {
-      "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION-DURABLE",
+      "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION-BOUND-V2",
       "quality": "verified",
       "class": "live_qualification",
       "criterion": "Leamas consumes its own ledger for ordinary engineering state"
@@ -33,6 +32,6 @@
   "accepted_by": "act-factory-fwl-adoption",
   "acceptance_basis": "Adoption qualification artifact, canonical-state evidence and reuse-boundary evidence",
   "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc",
-  "correction_actor": "act-factory-fwl-adoption-amendment-01",
-  "correction_note": "The artifact lives under build/, which the repository ignores: it exists only in the development checkout and is absent from every fresh clone. Its source_head names the pre-adoption entry revision b0a2a42a9645405eee99d3775308491ac82f4ebc rather than the revision the qualification actually executed against. The evidence record and its artifact identity are conserved."
+  "correction_actor": "act-factory-fwl-adoption-amendment-02",
+  "correction_note": "The independent-consumer reusability criterion is a PORTABILITY obligation (K/P), not a LOCAL one (L). It moves to FWL-03 and FWL-06C. Removing it dissolves the semantic deadlock. Acceptance and evidence are kept."
 }

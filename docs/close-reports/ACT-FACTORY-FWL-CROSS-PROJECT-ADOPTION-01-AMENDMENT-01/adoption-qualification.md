@@ -4,6 +4,7 @@ Durable replacement for the ephemeral artifact
 `build/fwl-adoption/qualification-artifact.md`.
 
 ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01, W4 and W5.
+ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02, W5.
 
 ## IDENTITY SEPARATION
 
@@ -34,6 +35,29 @@ the adoption started from, not the revision the qualification executed
 against. This artifact names the revision the qualification actually ran
 against.
 
+## PROVENANCE CORRECTION (AMENDMENT-02)
+
+The canonical evidence record that referenced this artifact carried
+`source_head = 9b89e9d024985d3345c4e8affe07f54d32d487a2`, the commit that
+PUBLISHED the durable artifact. The existing contract binds `source_head` to
+the repository/source HEAD the evidence was **produced against**, which is
+the TESTED SUBJECT `607c782f89804346b31a5de67041da392058cbe4` that this
+artifact states.
+
+The two identities are distinct and are never conflated:
+
+| Identity | Value | Meaning |
+|----------|-------|---------|
+| TESTED_SOURCE_HEAD | `607c782f89804346b31a5de67041da392058cbe4` | the code the observation was made against |
+| EVIDENCE_PUBLICATION_HEAD | `9b89e9d024985d3345c4e8affe07f54d32d487a2` | the revision that carries the durable artifact bytes |
+
+The durable evidence record `EV-FWL06A-ADOPTION-QUALIFICATION-BOUND` carries
+the tested subject in `source_head` and the publication identity in
+`publication_head`. The superseded record
+`EV-FWL06A-ADOPTION-QUALIFICATION-DURABLE` is CONSERVED with its withdrawn
+criterion visible: the correction replaced the binding, it did not erase the
+history.
+
 ## REPRODUCIBILITY
 
 The executable is reproducible from a clean checkout of the tested subject:
@@ -51,18 +75,24 @@ A fresh clone of `607c782f89804346b31a5de67041da392058cbe4` produces a
 binary with the same SHA-256
 `cecd2301f7f4e2278b998edf8c5f25c30ea3b25213b36d0e6365d1804afe8889`.
 
+Every qualified command below is executed through the **absolute path of the
+selected executable**. A binary is never hashed through one path and
+subsequently executed through an unqualified `PATH` lookup: that would
+qualify an executable that was never the one whose identity was recorded.
+
 This artifact is NOT self-referential: it does not contain its own digest.
 The digest above is the digest of the QUALIFIER EXECUTABLE, and this
 artifact is a DIFFERENT file with a different digest.
 
 ## LEDGER STATE AT QUALIFICATION
 
-The qualification observes the canonical state through the executable:
+The qualification observes the canonical state through the selected
+executable:
 
 ```bash
-leamas ledger validate
-leamas ledger next --epic EPIC-LEAMAS-FACTORY-EVOLUTION --json
-leamas ledger stats
+/tmp/leamas-qual ledger validate
+/tmp/leamas-qual ledger next --epic EPIC-LEAMAS-FACTORY-EVOLUTION --json
+/tmp/leamas-qual ledger stats
 ```
 
 The qualified claim is narrow and explicit: Leamas consumes its own ledger

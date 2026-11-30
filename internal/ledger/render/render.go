@@ -16,9 +16,18 @@ import (
 
 // Board renders the compact operational board.
 func Board(l domain.Ledger) string {
+	return BoardWithArtifacts("", l)
+}
+
+// BoardWithArtifacts renders the board with the CURRENT artifact-aware
+// execution authority.
+//
+// It is the CURRENT AUTHORITY PROJECTION: the blockers it reports agree with
+// the readiness gate.
+func BoardWithArtifacts(repoRoot string, l domain.Ledger) string {
 	var b strings.Builder
 	b.WriteString("# Factory Work Ledger\n\n")
-	for _, epic := range domain.BuildBoard(l).Epics {
+	for _, epic := range domain.BuildBoardWithArtifacts(repoRoot, l).Epics {
 		fmt.Fprintf(&b, "## %s — %s\n\n", epic.EpicID, epic.Title)
 		if len(epic.Items) == 0 {
 			b.WriteString("_no work items_\n\n")
@@ -84,10 +93,24 @@ func EpicView(l domain.Ledger, epic domain.EpicID) string {
 }
 
 // ReadyView renders the ready-work view.
+//
+// The view is a CURRENT AUTHORITY PROJECTION: it selects the work that may be
+// started NOW. When a repository root is supplied, the selection qualifies
+// the CURRENT availability of the supporting artifacts, exactly as the
+// readiness gate does. With an empty root the selection is the pure
+// historical projection.
+//
+// An empty root is never presented as current execution authorization.
 func ReadyView(l domain.Ledger, opts domain.ReadyOptions) string {
+	return ReadyViewWithArtifacts("", l, opts)
+}
+
+// ReadyViewWithArtifacts renders the ready-work view with the CURRENT
+// artifact-aware execution authority.
+func ReadyViewWithArtifacts(repoRoot string, l domain.Ledger, opts domain.ReadyOptions) string {
 	var b strings.Builder
 	b.WriteString("# Ready Work\n\n")
-	ready := domain.SelectReady(l, opts)
+	ready := domain.SelectReadyWithArtifacts(repoRoot, l, opts)
 	if len(ready) == 0 {
 		b.WriteString("_no ready work_\n")
 		return b.String()
@@ -99,7 +122,19 @@ func ReadyView(l domain.Ledger, opts domain.ReadyOptions) string {
 }
 
 // BlockersView renders the blocker explanations.
+//
+// The view is a CURRENT AUTHORITY PROJECTION: it agrees with the readiness
+// gate. When a repository root is supplied, a blocking prerequisite whose
+// supporting artifact is unavailable is reported as a blocker.
+//
+// An empty root renders the pure historical projection.
 func BlockersView(l domain.Ledger) string {
+	return BlockersViewWithArtifacts("", l)
+}
+
+// BlockersViewWithArtifacts renders the blocker explanations with the CURRENT
+// artifact-aware execution authority.
+func BlockersViewWithArtifacts(repoRoot string, l domain.Ledger) string {
 	var b strings.Builder
 	b.WriteString("# Blockers\n\n")
 	items := []domain.WorkItem{}
@@ -111,7 +146,7 @@ func BlockersView(l domain.Ledger) string {
 	}
 	domain.SortItems(items)
 	for _, it := range items {
-		blockers := domain.BlockersFor(l, it)
+		blockers := domain.BlockersForWithArtifacts(repoRoot, l, it)
 		if len(blockers) == 0 {
 			continue
 		}

@@ -100,6 +100,12 @@ type AddEvidenceOptions struct {
 	// SourceHead binds the evidence to the repository/source HEAD it was
 	// produced against.
 	SourceHead string
+	// PublicationHead names the repository revision that PUBLISHED the
+	// evidence artifact, when it differs from the tested subject.
+	//
+	// The two identities are distinct: SourceHead is the TESTED SUBJECT
+	// and PublicationHead is the EVIDENCE PUBLICATION identity.
+	PublicationHead string
 }
 
 // AddEvidence creates an evidence reference and binds it to a work item.
@@ -162,20 +168,21 @@ func (s *Service) AddEvidence(txID string, opts AddEvidenceOptions) (domain.Evid
 		}
 
 		record := domain.EvidenceRefRecord{
-			SchemaVersion: domain.LedgerSchemaVersion,
-			EvidenceID:    opts.EvidenceID,
-			Kind:          opts.Kind,
-			Title:         opts.Title,
-			RelativePath:  opts.RelativePath,
-			SHA256:        opts.SHA256,
-			ItemID:        itemID,
-			Quality:       quality,
-			Revision:      1,
-			Provenance:    opts.Provenance,
-			Class:         class,
-			Criterion:     opts.Criterion,
-			ByteSize:      opts.ByteSize,
-			SourceHead:    opts.SourceHead,
+			SchemaVersion:   domain.LedgerSchemaVersion,
+			EvidenceID:      opts.EvidenceID,
+			Kind:            opts.Kind,
+			Title:           opts.Title,
+			RelativePath:    opts.RelativePath,
+			SHA256:          opts.SHA256,
+			ItemID:          itemID,
+			Quality:         quality,
+			Revision:        1,
+			Provenance:      opts.Provenance,
+			Class:           class,
+			Criterion:       opts.Criterion,
+			ByteSize:        opts.ByteSize,
+			SourceHead:      opts.SourceHead,
+			PublicationHead: opts.PublicationHead,
 		}
 
 		// The artifact identity is verified against the repository. A
