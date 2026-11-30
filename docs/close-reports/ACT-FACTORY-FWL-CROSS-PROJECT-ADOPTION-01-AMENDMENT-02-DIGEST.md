@@ -7,12 +7,14 @@ it carries no patch bodies and no file contents.
 ```text
 RANGE=9d4eff716dd7041fda1ae9d3a770a60cc96494cd..HEAD
 ENTRY_HEAD=9d4eff716dd7041fda1ae9d3a770a60cc96494cd
-COMMITS=3
+COMMITS=5
 ```
 
 ## Commits
 
 ```text
+b6c341ef2bfa03359ebaa44fbe4c11844743d13a fix(ledger): keep the K-eligibility witness meaningful after L is accepted
+d37b8ec2c61ed48403e95051e136adf0a5da8b6f docs(ledger): refresh the amendment-02 range digest for the final committed range
 167a579eaa6f63483a48a1b485a5105f0f26bc99 fix(ledger): let a recorded ACT disposition be corrected natively
 fe6d769e9d50a362e40255e77666cd3ac9314d07 fix(ledger): accept the local adoption authority and record the amendment-02 disposition
 d59e3f398e291e9530b2f0363a905e02e5a637d6 fix(ledger): converge the local adoption authority and qualify the controlled pilot
@@ -80,14 +82,14 @@ A	internal/ledger/store/meta_alias_test.go
  .../EPIC-LEAMAS-FACTORY-EVOLUTION__FWL-11.json     |   8 +-
  .../EPIC-LEAMAS-FACTORY-EVOLUTION__FWL-12.json     |   8 +-
  .../EPIC-LEAMAS-FACTORY-EVOLUTION__FWL-16.json     |  25 ++
- cmd/leamas/ledger_adoption_authority_test.go       | 241 ++++++++++++++
+ cmd/leamas/ledger_adoption_authority_test.go       | 283 ++++++++++++++++
  cmd/leamas/ledger_adoption_procedure_test.go       | 233 +++++++++++++
  cmd/leamas/ledger_read.go                          |  50 ++-
  cmd/leamas/ledger_write.go                         |   8 +-
  cmd/leamas/ledger_write2.go                        |  28 +-
  ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-01-DIGEST.md |   4 +
  .../adoption-qualification.md                      |  38 ++-
- ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md | 106 ++++++
+ ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md | 116 +++++++
  ...Y-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02.md | 295 +++++++++++++++++
  .../ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01.md   | 362 ++-------------------
  docs/factory/fwl-dependency-reconciliation.md      | 126 +++++--
@@ -112,5 +114,5 @@ A	internal/ledger/store/meta_alias_test.go
  internal/ledger/service/service.go                 | 119 +------
  internal/ledger/store/meta.go                      |  72 ++++
  internal/ledger/store/meta_alias_test.go           | 171 ++++++++++
- 43 files changed, 2988 insertions(+), 860 deletions(-)
+ 43 files changed, 3040 insertions(+), 860 deletions(-)
 ```

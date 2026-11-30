@@ -78,6 +78,14 @@ under its correct identity.
 - **Before L is accepted:** `FWL-06B` reports
   `blocker: dependency .../FWL-02 is pending` and the claim is refused.
 
+The witness (`TestKEligibilityAfterLAcceptance`) covers **both** legs. Once
+L is accepted, the "before" leg can no longer be read off the committed
+records, so it is evaluated over a **derived state**: the committed canonical
+records with the acceptance of L withdrawn. Only that one field changes, so
+the leg keeps testing the real dependency relation rather than a synthetic
+fixture. The witness is non-vacuous: breaking the `K←L` edge in the
+canonical records makes it fail with the eligibility message.
+
 No Kurchatov adoption was initiated in this ACT.
 
 
