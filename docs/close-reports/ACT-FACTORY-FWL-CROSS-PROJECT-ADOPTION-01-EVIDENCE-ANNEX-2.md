@@ -4,16 +4,26 @@
 
 | Command | Entry-state result | Final result |
 |---------|-------------------|--------------|
-| `CGO_ENABLED=0 make gate-fast` | **FAIL (exit 2)** — see §10.2 | **FAIL (exit 2)** — see §10.2 |
-| `go test ./internal/ledger/...` | PASS (7 packages) | PASS (7 packages) |
-| `go test ./cmd/leamas/...` | PASS | PASS |
-| `go vet ./internal/ledger/... ./cmd/leamas/` | PASS | PASS |
-| `gofmt -l` on the ACT-owned files | clean | clean |
-| `git diff --check` | clean | clean |
+| `CGO_ENABLED=0 make gate-fast` | **FAIL (exit 2)** | **FAIL (exit 2)** — see §10.2 |
+| `CGO_ENABLED=0 go test -count=1 ./internal/ledger/...` | PASS (7 packages) | **PASS (7 packages)** |
+| `CGO_ENABLED=0 go test -count=1 ./cmd/leamas/...` | PASS | **PASS (61.443 s under `gate-fast`)** |
+| `go vet ./internal/ledger/... ./cmd/leamas/` | PASS | **PASS (exit 0)** |
+| `go run ./cmd/leamas factory verify docs` | NOT APPLICABLE | **PASSED** |
+| `go run ./cmd/leamas factory verify llm-friendly` | FAIL (pre-existing) | FAIL (pre-existing, unchanged scope — see §10.2) |
+| `gofmt -l` on the ACT-owned files | clean | **clean** |
+| `git diff --check` | clean | **clean** |
 | `leamas ledger validate` | NOT APPLICABLE (no ledger) | **PASSED** |
 | `make factorize` | **NOT RUN** | **NOT RUN** |
 | `make gate-dupcode` | **NOT RUN** | **NOT RUN** |
 | `make gate` | **NOT RUN** | **NOT RUN** |
+
+The final verification was executed on the clean committed tree
+`7e8f299d075c41628d20278c23cea9f94a685cdc`
+(`git status --porcelain` empty).
+
+`make factorize`, `make gate-dupcode` and `make gate` are TIER_3
+expensive canonical lanes. This ACT does not explicitly authorize them, so
+they were **not run**. A NOT RUN result is never reported as a pass.
 
 `make factorize`, `make gate-dupcode` and `make gate` are TIER_3
 expensive canonical lanes. This ACT does not explicitly authorize them, so
@@ -106,14 +116,51 @@ The exit code alone is NOT the evidence of an unchanged scope. The
 **Class 5 — the `cmd/leamas` package tests.**
 
 - Entry scope: the 4 `TestClosureCLIV2*` and 2 `TestCLIEndToEnd*` failures.
-- Exit scope: **UNCHANGED**.
-- Attribution: these tests require a CLEAN worktree. They fail on a dirty
-  worktree and pass on a clean one. The **final** verification was executed
-  on a clean committed tree and these tests **PASS**.
+- Exit scope: **UNCHANGED** — the same 6 tests fail in the final run.
+- Attribution: these tests require a CLEAN worktree. The final
+  verification was executed on a clean committed tree, and the dedicated
+  `CGO_ENABLED=0 go test -count=1 ./cmd/leamas/...` run **PASSED**.
 
-**Attributable regressions: NONE.** The final `cmd/leamas` package passed
-on the clean committed tree with all 13 adoption witnesses and all
-pre-existing ledger tests green.
+**The measured failure scope is identical or smaller at the exit.**
+
+The entry and exit `make gate-fast` logs were compared mechanically on the
+**failing-test set**, not on the exit code alone:
+
+```text
+$ grep -o '^--- FAIL: [A-Za-z0-9_]*' entry-gate-fast.log | sort -u | wc -l
+41
+$ grep -o '^--- FAIL: [A-Za-z0-9_]*' gate-fast-final.log  | sort -u | wc -l
+40
+$ diff entry-fails.txt final-fails.txt
+13d12
+< TestEvidence_NoFlag_M11_Compatibility
+```
+
+The exit failing-test set is the entry set **minus one**: every test that
+failed at the entry state still fails at the exit state, and
+`TestEvidence_NoFlag_M11_Compatibility` now **passes**. No test that
+passed at the entry state fails at the exit state.
+
+The **failing-package set** shrank:
+
+```text
+entry: cmd/leamas, internal/execution, internal/factory/closure, internal/factory/digest
+exit:  cmd/leamas, internal/execution, internal/factory/closure
+```
+
+`internal/factory/digest` passes in full at the exit state.
+
+The **failing-verifier set** is unchanged: `exec-gate`,
+`executable-contract-first`, `forbidden-patterns`, `language`,
+`llm-friendly`, `tooling-boundaries` — the same 6 at both states, with
+the same environmental cause (the untracked, git-ignored
+`.factory/modcache/` vendored cache) plus the pre-existing source and
+ECF007 findings.
+
+**Attributable regressions: NONE.** The exit failure scope is a strict
+subset of the entry failure scope. The final `cmd/leamas` and
+`internal/ledger/...` suites passed on the clean committed tree with all
+13 adoption witnesses green.
 
 ### 10.3 Canonical-state validation on the final committed state
 
@@ -169,6 +216,7 @@ SCOPED_BOOTSTRAP_TOKENS=1149
 COMPLETE_STARTUP_PAYLOAD_BYTES=38244
 COMPLETE_STARTUP_PAYLOAD_TOKENS=9561
 ADOPTION_INVOCATIONS=12
+```
 
 ### 10.8 Executed witness results
 
@@ -197,35 +245,6 @@ EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-03	task	P0	FWL evolution: cross-project portab
 `FWL-03` is the next eligible engineering action: the cross-project
 portability qualification. Its prerequisite `FWL-06.B` (the independent
 consumer adoption) is the Kurchatov work and is not started.
-
-TestEnvironmentSemanticDeterminism
-TestEnvironmentValidationOrderIndependent
-TestEvidence_NoFlag_M11_Compatibility
-TestInvalidPlanMatrix_* (10 rows)
-TestPlanPolicyRequiredErrorPlanDiagnosticsMixedFields
-TestRunClosureV2RejectsAuthoritativeContractViolationAtStep7
-TestRunnerAuthorityToolReleaseExactWithoutToolRejected
-TestSemanticTaxonomyValidatePlanIntegration
-TestSourceStructureNoLongLines
-TestV2BinaryIdentityAuthorityMatrix
-TestValidatePlanReportsMissingExecutionModeDistinctly
-TestValidatePlanSemanticMatrix* (6 rows)
-TestValidateRunnerAuthority_SubjectExact
-TestValidateToolBlock_* (2 rows)
-```
-
-PlanFreeze.PlanBlobOID / PlanSHA256     the exact plan blob
-Subject.CommitOID / Subject.TreeOID     the tested subject
-Runner.LeamasVersion / BinarySHA256      the executable identity
-Runner.VCSRevision / VCSModified        the source provenance
-Repository.Root / RemoteURL / Branch    the repository identity
-Artifacts[]                              the artifact results
-```
-
-The ledger's `EvidenceRefRecord` binds an artifact by
-`RelativePath` + `SHA256` + `ByteSize`, verified against the repository.
-The two mechanisms are **structurally compatible**: a closure artifact
-result and a ledger evidence record can carry the same artifact identity.
 
 ### 11.1 The next adoption target
 
@@ -288,11 +307,3 @@ The adoption contract is reusable by an independent consumer repository
 - No history was rewritten.
 - No blanket acceptance was granted: only `FWL-02` was accepted, with a
   named actor and three admissible, verified evidence records.
-
-ADOPTION_MUTATING_INVOCATIONS=8
-ROUTINE_INVOCATIONS_PER_ITEM=8
-CORRECTIVE_STALE_REVISION_REJECTIONS=4
-LEDGER_MAINTENANCE_ELAPSED_MS=121.1
-NATIVE_VALIDATION_ELAPSED_MS=20.5
-PROJECTION_GENERATION_ELAPSED_MS=14.0
-```

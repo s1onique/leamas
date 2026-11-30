@@ -14,10 +14,20 @@ ENTRY_BRANCH=main
 ENTRY_WORKTREE=CLEAN
 
 TESTED_SOURCE_HEAD=88b92e981820611068948d43f3ed4a57ffa862be
-TESTED_SUBJECT_TREE=<recorded at final commit>
-FINAL_HEAD=<recorded at final commit>
+TESTED_SUBJECT_TREE=cccd51fbf7b67ed8cfc5bbbfc326a4d5a83faa21
+FINAL_HEAD=7e8f299d075c41628d20278c23cea9f94a685cdc
+FINAL_TREE=2556fd9e1e8b4841323ad721a38a48115556cb4c
 FINAL_WORKTREE=CLEAN
 ```
+
+`TESTED_SOURCE_HEAD` is the evidence-bearing commit: the adoption
+implementation and the 13 negative-control witnesses. `FINAL_HEAD` adds
+only this receipt and the `internal/ledger/service/epic.go` split, which
+is a pure file move with no behavioural change — `internal/ledger/service`
+and `cmd/leamas` were re-tested on the `FINAL_HEAD` tree and passed.
+
+The `FINAL_HEAD` tree does **not** contain itself, so no commit identity
+is embedded in the commit it describes.
 
 ## 2. Terminal Disposition
 
@@ -302,7 +312,9 @@ No environment-dependent field needed normalizing.
 ## 7. Evidence Index
 
 The detailed receipts, matrices and measurements are in the evidence
-annexes:
+annexes. A `§N` reference below means **section N of this report** for
+`N` in 1–6, and **section N of the annex named in the table** for `N` in
+7–11.
 
 | Section | Receipt | Annex |
 |---------|---------|-------|
@@ -311,3 +323,8 @@ annexes:
 | 9 | Source-bound ACT closure integration reconnaissance (D10) | Annex 1, A3 |
 | 10 | Exact-head terminal qualification receipt (D12) | Annex 2, A4 |
 | 11 | Final handoff | Annex 2, A5 |
+
+| Annex file | Contains |
+|------------|----------|
+| `docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-EVIDENCE-ANNEX.md` | §7, §8, §9 |
+| `docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-EVIDENCE-ANNEX-2.md` | §10, §11 |

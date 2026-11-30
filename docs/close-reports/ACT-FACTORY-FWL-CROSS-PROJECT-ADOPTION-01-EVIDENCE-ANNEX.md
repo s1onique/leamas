@@ -172,6 +172,18 @@ maps these onto `state=fixed_point` / `state=rerun_required` and a
 The committed closure manifest (`internal/factory/closure/model.go`) binds:
 
 ```text
+PlanFreeze.PlanBlobOID / PlanSHA256     the exact plan blob
+Subject.CommitOID / Subject.TreeOID     the tested subject
+Runner.LeamasVersion / BinarySHA256      the executable identity
+Runner.VCSRevision / VCSModified        the source provenance
+Repository.Root / RemoteURL / Branch    the repository identity
+Artifacts[]                              the artifact results
+```
+
+The ledger's `EvidenceRefRecord` binds an artifact by
+`RelativePath` + `SHA256` + `ByteSize`, verified against the repository.
+The two mechanisms are **structurally compatible**: a closure artifact
+result and a ledger evidence record can carry the same artifact identity.
 
 ### 9.3 Existing affected-obligation representation
 
