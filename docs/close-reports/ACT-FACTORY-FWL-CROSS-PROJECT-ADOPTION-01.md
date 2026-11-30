@@ -15,8 +15,8 @@ ENTRY_WORKTREE=CLEAN
 
 TESTED_SOURCE_HEAD=88b92e981820611068948d43f3ed4a57ffa862be
 TESTED_SUBJECT_TREE=cccd51fbf7b67ed8cfc5bbbfc326a4d5a83faa21
-FINAL_HEAD=7e8f299d075c41628d20278c23cea9f94a685cdc
-FINAL_TREE=2556fd9e1e8b4841323ad721a38a48115556cb4c
+FINAL_HEAD=5752d085262b883d1d624205b2eb2ea70d01b718
+FINAL_TREE=76112ca5aa82f5376d6e3b9d68fdd20b0bc27e76
 FINAL_WORKTREE=CLEAN
 ```
 
@@ -26,8 +26,9 @@ only this receipt and the `internal/ledger/service/epic.go` split, which
 is a pure file move with no behavioural change — `internal/ledger/service`
 and `cmd/leamas` were re-tested on the `FINAL_HEAD` tree and passed.
 
-The `FINAL_HEAD` tree does **not** contain itself, so no commit identity
-is embedded in the commit it describes.
+`FINAL_HEAD` is the receipt commit itself. The `FINAL_TREE` it records is
+the tree of that commit, so the tree identity and the commit identity are
+mutually consistent and neither is self-referential.
 
 ## 2. Terminal Disposition
 

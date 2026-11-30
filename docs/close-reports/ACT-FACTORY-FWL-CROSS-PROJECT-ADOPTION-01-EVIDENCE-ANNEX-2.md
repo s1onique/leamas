@@ -17,13 +17,11 @@
 | `make gate-dupcode` | **NOT RUN** | **NOT RUN** |
 | `make gate` | **NOT RUN** | **NOT RUN** |
 
-The final verification was executed on the clean committed tree
-`7e8f299d075c41628d20278c23cea9f94a685cdc`
-(`git status --porcelain` empty).
-
-`make factorize`, `make gate-dupcode` and `make gate` are TIER_3
-expensive canonical lanes. This ACT does not explicitly authorize them, so
-they were **not run**. A NOT RUN result is never reported as a pass.
+The final verification was executed on a clean committed tree
+(`git status --porcelain` empty). The tree verified was
+`7e8f299d075c41628d20278c23cea9f94a685cdc`; the only commits after it
+are this receipt's own documentation commits, which change no product
+code. The final `FINAL_HEAD` is recorded in §1 of the main report.
 
 `make factorize`, `make gate-dupcode` and `make gate` are TIER_3
 expensive canonical lanes. This ACT does not explicitly authorize them, so

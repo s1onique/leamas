@@ -136,7 +136,42 @@ bounded reversal on the production path:
 
 ### 8.2 Reuse of existing qualified invariants
 
-The following invariants were already qualified by existing tests and were
+The following invariants were already qualified by existing tests on the
+actual production path. They were **reused, not duplicated**: this ACT
+added a witness only where no existing test exercised the applicable
+production path.
+
+| Invariant | Existing qualified test | Reused for |
+|-----------|-------------------------|------------|
+| Repeated initialization conserves canonical records | `TestLedgerCLIInitSucceedsOnEmptyDestination`, `TestConcurrentInitializationCannotReplacePublishedRecords` | NC01 |
+| Existing nonempty state is not destructively reinitialised | `TestLedgerCLIInitRefusesPopulatedDestination` | NC02 |
+| A malformed or foreign record layout is refused | `TestLedgerCLIInitRefusesForeignRecordLayout`, `TestLedgerCLIInitRefusesMissingMetaWithRecords`, `TestLedgerCLIInitRefusesPopulatedForeignLayoutReproducesClineMMLoss` | NC03 |
+| A pending transaction blocks the canonical read | `TestLedgerCLIInitRefusesPendingTransaction`, `TestWitnessPendingJournalBlocksCanonicalRead` | NC03, NC07 |
+| An incompatible persisted state cannot mutate the canonical record | `internal/ledger/store/schema_compat_test.go` (added by this ACT) | NC04 |
+| Import conservation is enforced | `TestWitnessEverySourceIdentityIsAccountedFor`, `TestWitnessMissingSourceIdentityIsReported` | NC08 |
+| Unsupported acceptance promotion is refused | `TestWitnessSingleAcceptanceAuthorityMatrix`, `TestWitnessAcceptedItemWithoutEvidenceIsReported` | NC09, NC10 |
+| An unknown status stays non-executable | `TestWitnessUnknownStatusStaysNonExecutable` | NC09 |
+| An unresolved dependency stays non-executable | `TestWitnessUnresolvedDependencyStaysNonExecutable` | NC09 |
+| A generated projection is not canonical authority | `internal/ledger/boardmd/boardmd.go` + `TestWitnessCanonicalValidatorUsesTheSameAuthority` | NC11 |
+| Evidence is bound to the canonical record, not to its existence | `internal/ledger/domain/artifact_test.go` | NC10 |
+| Transaction exclusion and crash recovery conserve state | `internal/ledger/store/txn_test.go`, `txn_crash_test.go`, `txn_exclusion_test.go` | NC12 |
+| Concurrent writers are mutually exclusive | `TestWitnessConcurrentGoroutineWritersAreMutuallyExclusive`, `TestWitnessConcurrentSubprocessWritersAreMutuallyExclusive` | NC12 |
+| Source provenance is preserved | `TestWitnessSourceProvenanceIsPreserved` | §4 |
+
+**No invariant was duplicated solely to increase the test count.** The
+only new production-path control this ACT introduced is the persisted
+schema-version compatibility boundary in `internal/ledger/store/meta.go`,
+and it is covered by the new
+`internal/ledger/store/schema_compat_test.go`.
+
+Additional witnesses behind the rows above:
+
+- **Import conservation** — `TestWitnessConflictingSourceIdentitiesAreQuarantined`,
+  `TestWitnessChangedSourceProducesExplicitReconciliation`.
+- **Transaction recovery** — `TestWitnessProcessTerminationAfterPartialPublication`,
+  `TestWitnessReaderDoesNotEnterDuringPublication`,
+  `TestWitnessRecoveryDoesNotOverlapActivePublication`,
+  `TestWitnessRecoveryIsDeterministicAndRepeatable`.
 
 ## A3. Source-Bound ACT Closure Integration Reconnaissance (D10)
 
@@ -207,33 +242,13 @@ work-item checkpoint (`leamas ledger checkpoint`). They are disjoint
 today; nothing in `internal/factory/closure/` references
 `internal/ledger/`.
 
-NOT duplicated: transaction exclusion and crash recovery
-(`internal/ledger/store/txn_*_test.go`), acceptance authority
-(`internal/ledger/domain/authority_test.go`), import conservation
-(`internal/ledger/importer/conservation_test.go`), the ClineMM loss
-reproduction (`cmd/leamas/ledger_init_safety_test.go`), and the evidence
-artifact verification (`internal/ledger/domain/artifact_test.go`).
+The consequence for FWL-07 is that a post-commit composition has **two
+existing, separately owned checkpoint mechanisms** and must not invent a
+third. The candidate boundary (§9.9) keeps the closure receipt as the
+authority for the closure disposition and lets the ledger record the
+engineering-state consequence, rather than merging the two checkpoint
+records.
 
-**F4 — no documented runtime-file exclusion for the advisory lock file.**
-
-- Observed evidence: the `.lock` file appeared as untracked and would have
-  entered version control.
-- Consequence: **FIXED in this ACT**. The exclusion is documented and the
-  canonical records are tracked.
-
-**F5 — the complete startup payload is dominated by the mandatory
-instruction set (26,097 of 38,244 bytes).**
-
-- Observed evidence: measured.
-- Consequence: the ledger's own scoped context is small (1,149 tokens); the
-  instruction set dominates. A future ACT MAY explore a shorter mandatory
-  instruction set, but this ACT does not implement speculative
-  optimizations.
-
-**F6 — the `prime` budget omits items and lists them explicitly.**
-
-- Observed evidence: 11 items omitted under `--max-items 3`.
-- Consequence: correct behaviour; the omission is visible, not silent.
 
 ### 9.6 Existing transaction and recovery primitives
 
