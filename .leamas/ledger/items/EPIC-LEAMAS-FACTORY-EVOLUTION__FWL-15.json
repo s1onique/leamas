@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-15",
+  "title": "FWL evolution: pre-existing closure and execution verification failures",
+  "summary": "34 pre-existing failures in internal/execution and internal/factory/closure, present at the reviewed entry head f65dbb08665ffb44b18ba30dcf9d4222b4751fcf and unchanged by the adoption-authority correction.",
+  "kind": "defect",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P2",
+  "evidence_quality": "none",
+  "revision": 1,
+  "acceptance_criteria": [
+    "Every failing verification is either repaired or explicitly named as a pre-existing failure with its entry-head identity",
+    "The failure set does not grow relative to the recorded entry baseline"
+  ]
+}
