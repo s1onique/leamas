@@ -266,6 +266,14 @@ func (s *Service) CloseAct(txID string, opts CloseActOptions) (domain.ActExecuti
 			Evidence:            opts.Evidence,
 			Revision:            1,
 		}
+		// RE-CLOSING AN EXISTING ACT RECORD. The store refuses a staged
+		// revision that does not advance past the stored one when the
+		// content differs, so a re-close must ADVANCE the revision. The
+		// earlier record is not lost: the canonical store keeps the
+		// committed history, and the disposition is preserved.
+		if prior, ok := l.ActByID(opts.ActID); ok {
+			closed.Revision = prior.Revision + 1
+		}
 		// The retained obligation is recorded per addressed work item:
 		// each keeps its own acceptance state.
 		if opts.ItemID != "" {

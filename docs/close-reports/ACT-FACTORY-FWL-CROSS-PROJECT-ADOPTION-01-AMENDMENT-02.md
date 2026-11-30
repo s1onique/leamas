@@ -283,6 +283,13 @@ The following are outstanding and are **not** claimed by this ACT:
 ## 14. Closure
 
 The terminal execution disposition of this amendment is recorded through the
-existing native ledger mechanism. No unfinished engineering obligation was
-promoted. The next adoption target is Kurchatov, under separate
-authorization.
+existing native ledger mechanism (`leamas ledger close`), as the ACT
+execution record `ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02`
+with `terminal_disposition: LOCAL_ADOPTION_AUTHORITY_QUALIFIED` and
+`retained_obligation: pending`.
+
+Re-closing an existing ACT record now **advances its revision** instead of
+being refused as a stale revision, so a recorded disposition can be
+corrected through the same native operation rather than by hand-editing the
+canonical JSON. No unfinished engineering obligation was promoted. The next
+adoption target is Kurchatov, under separate authorization.

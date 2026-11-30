@@ -12,8 +12,8 @@
   ],
   "title": "FWL cross-project adoption: local authority convergence and controlled pilot eligibility",
   "verdict": "closed",
-  "revision": 1,
+  "revision": 4,
   "terminal_disposition": "LOCAL_ADOPTION_AUTHORITY_QUALIFIED",
   "retained_obligation": "pending",
-  "note": "Local adoption correctness (FWL-02) is legitimately accepted through the native acceptance operation on admissible, artifact-verified evidence. The controlled Kurchatov pilot (FWL-06B) is eligible. Independent-agent continuation (FWL-06A) remains NOT_EXECUTED and outstanding; portability acceptance (FWL-03, FWL-06C) and the second consumer (FWL-16) remain pending. No unfinished engineering obligation was promoted."
+  "note": "FWL-02 accepted natively on admissible, artifact-verified evidence. The Kurchatov pilot (FWL-06B) is eligible. FWL-06A stays NOT_EXECUTED; FWL-03, FWL-06C and FWL-16 stay pending."
 }
