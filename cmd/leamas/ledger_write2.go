@@ -24,6 +24,8 @@ func runLedgerEvidence(args []string) int {
 		return runLedgerEvidenceRevalidate(args[1:])
 	case "withdraw":
 		return runLedgerEvidenceWithdraw(args[1:])
+	case "repoint":
+		return runLedgerEvidenceRepoint(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown ledger evidence subcommand: %s\n", args[0])
 		return 1

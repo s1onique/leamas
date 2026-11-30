@@ -2,6 +2,8 @@ package service
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/s1onique/leamas/internal/ledger/domain"
 	"github.com/s1onique/leamas/internal/ledger/store"
@@ -233,6 +235,139 @@ func (s *Service) AddEvidence(txID string, opts AddEvidenceOptions) (domain.Evid
 		return domain.EvidenceRefRecord{}, err
 	}
 	return created, nil
+}
+
+// RepointEvidenceOptions describes a byte-identical artifact relocation.
+type RepointEvidenceOptions struct {
+	// EvidenceID is the evidence record to re-point.
+	EvidenceID domain.EvidenceID
+	// RelativePath is the new repository-relative artifact path.
+	RelativePath string
+	// ExpectedRev is the expected revision of the record.
+	ExpectedRev int
+}
+
+// RepointEvidence re-points the artifact locator of an evidence record.
+//
+// A relocation is NOT a re-registration: the record must describe the SAME
+// artifact at its new location. The identity at the new path is verified
+// against the recorded byte size and SHA-256, so a relocation can never
+// silently substitute a different artifact.
+//
+// The claim binding, the evidence class, the criterion association and the
+// acceptance of the bound work item are conserved verbatim. Only the locator
+// and the revision change.
+func (s *Service) RepointEvidence(txID string, opts RepointEvidenceOptions) (domain.EvidenceRefRecord, error) {
+	var updated domain.EvidenceRefRecord
+	err := s.mutate(txID, func(l domain.Ledger, m *store.Mutation) error {
+		rec, ok := l.EvidenceByID(opts.EvidenceID)
+		if !ok {
+			return fmt.Errorf("%w: %s", ErrNotFound, string(opts.EvidenceID))
+		}
+		if err := checkRevision(opts.ExpectedRev, rec.Revision); err != nil {
+			return err
+		}
+		if err := domain.ValidateRelativePath(opts.RelativePath); err != nil {
+			return err
+		}
+		if opts.RelativePath == rec.RelativePath {
+			return fmt.Errorf("%w: evidence %s already points at %s",
+				ErrAlreadyExists, string(opts.EvidenceID), opts.RelativePath)
+		}
+		// The relocation must preserve the artifact identity. A record
+		// without a recorded digest does not establish an identity, so it
+		// cannot be proven to have been relocated rather than replaced.
+		if rec.SHA256 == "" {
+			return fmt.Errorf("%w: evidence %s carries no recorded digest",
+				ErrEvidenceVerificationFailed, string(opts.EvidenceID))
+		}
+		identity, err := domain.VerifyArtifact(
+			s.RepoRoot(), opts.RelativePath, rec.SHA256, rec.ByteSize)
+		if err != nil {
+			return fmt.Errorf("%w: evidence %s: %v",
+				ErrEvidenceVerificationFailed, string(opts.EvidenceID), err)
+		}
+		moved := rec
+		moved.RelativePath = opts.RelativePath
+		moved.ByteSize = identity.ByteSize
+		moved.SHA256 = identity.SHA256
+		moved.Verified = true
+		moved.Revision++
+		if err := m.PutEvidence(moved); err != nil {
+			return err
+		}
+		updated = moved
+		return nil
+	})
+	if err != nil {
+		return domain.EvidenceRefRecord{}, err
+	}
+	return updated, nil
+}
+
+// RepointKnowledgeOptions describes a knowledge artifact relocation.
+type RepointKnowledgeOptions struct {
+	// KnowledgeID is the knowledge reference to re-point.
+	KnowledgeID domain.KnowledgeID
+	// RelativePath is the new repository-relative artifact path.
+	RelativePath string
+	// ExpectedRev is the expected revision of the record.
+	ExpectedRev int
+}
+
+// RepointKnowledge re-points the artifact locator of a knowledge reference.
+//
+// A knowledge reference carries no digest, so a relocation can prove only
+// what the record claims: the artifact exists at the new repository-relative
+// path as a regular file. The title, the summary, the binding and the
+// revision history are conserved; only the locator and the revision change.
+func (s *Service) RepointKnowledge(txID string, opts RepointKnowledgeOptions) (domain.Knowledge, error) {
+	var updated domain.Knowledge
+	err := s.mutate(txID, func(l domain.Ledger, m *store.Mutation) error {
+		var found bool
+		for _, k := range l.Knowledge {
+			if k.KnowledgeID != opts.KnowledgeID {
+				continue
+			}
+			found = true
+			if err := checkRevision(opts.ExpectedRev, k.Revision); err != nil {
+				return err
+			}
+			if err := domain.ValidateRelativePath(opts.RelativePath); err != nil {
+				return err
+			}
+			if opts.RelativePath == k.RelativePath {
+				return fmt.Errorf("%w: knowledge %s already points at %s",
+					ErrAlreadyExists, string(k.KnowledgeID), opts.RelativePath)
+			}
+			abs := filepath.Join(s.RepoRoot(), filepath.FromSlash(opts.RelativePath))
+			info, err := os.Stat(abs)
+			if err != nil {
+				return fmt.Errorf("%w: knowledge %s: %v",
+					ErrEvidenceVerificationFailed, string(k.KnowledgeID), err)
+			}
+			if !info.Mode().IsRegular() {
+				return fmt.Errorf("%w: knowledge %s: %s is not a regular file",
+					ErrEvidenceVerificationFailed, string(k.KnowledgeID), opts.RelativePath)
+			}
+			moved := k
+			moved.RelativePath = opts.RelativePath
+			moved.Revision++
+			if err := m.PutKnowledge(moved); err != nil {
+				return err
+			}
+			updated = moved
+			return nil
+		}
+		if !found {
+			return fmt.Errorf("%w: %s", ErrNotFound, string(opts.KnowledgeID))
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Knowledge{}, err
+	}
+	return updated, nil
 }
 
 // SetSuccessorOptions describes a successor obligation assignment.

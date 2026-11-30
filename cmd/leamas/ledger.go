@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/s1onique/leamas/internal/ledger/service"
 	"github.com/s1onique/leamas/internal/ledger/store"
@@ -149,4 +150,48 @@ func ledgerService(root string) *service.Service {
 		svc = svc.WithRepoRoot(wd)
 	}
 	return svc
+}
+
+// resolveLedgerLocation resolves the ledger root and the repository root it
+// belongs to.
+//
+// The ACT path invariant of the canonical ledger is REPOSITORY-relative, so
+// it must never be resolved against the invocation directory: an operator who
+// runs the command from a subdirectory must still see the repository's
+// forbidden ACT path.
+//
+// A relative ledger root is resolved by walking up from the invocation
+// directory to the nearest ancestor that carries it. When no ancestor carries
+// it, the root is left as given so the load fails with the ordinary
+// "ledger not initialized" error.
+func resolveLedgerLocation(root string) (repoRoot, ledgerRoot string) {
+	if root == "" {
+		root = store.DefaultRoot
+	}
+	if filepath.IsAbs(root) {
+		return repoRootOfLedgerRoot(root), root
+	}
+	if wd, err := os.Getwd(); err == nil {
+		for dir := wd; ; {
+			candidate := filepath.Join(dir, root)
+			if store.New(candidate).Exists() {
+				return repoRootOfLedgerRoot(candidate), candidate
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+		if candidate, err := filepath.Abs(root); err == nil {
+			return repoRootOfLedgerRoot(candidate), root
+		}
+	}
+	return repoRootOfLedgerRoot(root), root
+}
+
+// repoRootOfLedgerRoot derives the repository root from a ledger root using
+// the canonical store layout, so the CLI and the service never disagree.
+func repoRootOfLedgerRoot(ledgerRoot string) string {
+	return service.New(store.New(ledgerRoot)).RepoRoot()
 }

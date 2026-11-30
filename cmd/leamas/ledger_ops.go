@@ -263,3 +263,50 @@ func runLedgerEvidenceRevalidate(args []string) int {
 	}
 	return 0
 }
+
+// runLedgerEvidenceRepoint re-points an evidence record's artifact locator to
+// a byte-identical artifact at a new repository-relative path.
+//
+// A repository-level relocation of evidence artifacts (for example the ACT
+// document consolidation under the canonical ACT root) is not a change of the
+// evidence: the artifact identity is re-verified at the new path and the claim
+// binding is conserved. A relocation that would substitute different bytes is
+// refused.
+func runLedgerEvidenceRepoint(args []string) int {
+	fs := flag.NewFlagSet("evidence repoint", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	root := fs.String("root", store.DefaultRoot, "ledger root directory")
+	id := fs.String("id", "", "evidence identity (required)")
+	relPath := fs.String("relative-path", "", "new repository-relative artifact path (required)")
+	expectedRev := fs.Int("expect-revision", 0, "expected revision of the evidence record (required, positive)")
+	jsonOut := fs.Bool("json", false, "output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if *id == "" || *relPath == "" {
+		fmt.Fprintln(os.Stderr, "ERROR: evidence repoint requires --id and --relative-path")
+		return 1
+	}
+	if *expectedRev <= 0 {
+		fmt.Fprintln(os.Stderr, "ERROR: evidence repoint requires a positive --expect-revision")
+		return 1
+	}
+	repoRoot, ledgerRoot := resolveLedgerLocation(*root)
+	moved, err := ledgerService(ledgerRoot).WithRepoRoot(repoRoot).RepointEvidence(
+		"ledger-evidence-repoint",
+		service.RepointEvidenceOptions{
+			EvidenceID:   domain.EvidenceID(*id),
+			RelativePath: *relPath,
+			ExpectedRev:  *expectedRev,
+		})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		return 1
+	}
+	if *jsonOut {
+		emitJSON(map[string]any{"ok": true, "evidence": moved})
+		return 0
+	}
+	fmt.Printf("repointed evidence %s to %s (revision %d)\n", *id, *relPath, moved.Revision)
+	return 0
+}

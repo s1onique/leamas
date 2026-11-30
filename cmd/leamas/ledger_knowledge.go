@@ -104,6 +104,8 @@ func runLedgerKnowledge(args []string) int {
 	switch args[0] {
 	case "add":
 		return runLedgerKnowledgeAdd(args[1:])
+	case "repoint":
+		return runLedgerKnowledgeRepoint(args[1:])
 	case "show":
 		return runLedgerKnowledgeShow(args[1:])
 	default:
@@ -181,4 +183,49 @@ func runLedgerKnowledgeShow(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "ERROR: record not found: %s\n", *id)
 	return 1
+}
+
+// runLedgerKnowledgeRepoint re-points a knowledge reference to the artifact at
+// its new repository-relative path.
+//
+// A repository-level artifact relocation is not a change of the knowledge:
+// the title, the summary and the binding are conserved and only the locator
+// moves.
+func runLedgerKnowledgeRepoint(args []string) int {
+	fs := flag.NewFlagSet("knowledge repoint", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	root := fs.String("root", store.DefaultRoot, "ledger root directory")
+	id := fs.String("id", "", "knowledge identity (required)")
+	relPath := fs.String("relative-path", "", "new repository-relative artifact path (required)")
+	expectedRev := fs.Int("expect-revision", 0, "expected revision of the knowledge record (required, positive)")
+	jsonOut := fs.Bool("json", false, "output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if *id == "" || *relPath == "" {
+		fmt.Fprintln(os.Stderr, "ERROR: knowledge repoint requires --id and --relative-path")
+		return 1
+	}
+	if *expectedRev <= 0 {
+		fmt.Fprintln(os.Stderr, "ERROR: knowledge repoint requires a positive --expect-revision")
+		return 1
+	}
+	repoRoot, ledgerRoot := resolveLedgerLocation(*root)
+	moved, err := ledgerService(ledgerRoot).WithRepoRoot(repoRoot).RepointKnowledge(
+		"ledger-knowledge-repoint",
+		service.RepointKnowledgeOptions{
+			KnowledgeID:  domain.KnowledgeID(*id),
+			RelativePath: *relPath,
+			ExpectedRev:  *expectedRev,
+		})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		return 1
+	}
+	if *jsonOut {
+		emitJSON(map[string]any{"ok": true, "knowledge": moved})
+		return 0
+	}
+	fmt.Printf("repointed knowledge %s to %s (revision %d)\n", *id, *relPath, moved.Revision)
+	return 0
 }

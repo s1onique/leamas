@@ -287,12 +287,17 @@ func runLedgerValidate(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	// The ACT path invariant is repository-relative, so the validation must
+	// resolve it against the REPOSITORY root, never against the invocation
+	// directory. The ledger itself is resolved the same way, so an operator
+	// running the command from a subdirectory sees the same canonical state.
+	repoRoot, ledgerRoot := resolveLedgerLocation(*root)
+	l, err := ledgerService(ledgerRoot).WithRepoRoot(repoRoot).Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
 	}
-	res := domain.ValidateLedger(l)
+	res := domain.ValidateRepositoryHygiene(repoRoot, l)
 	if *jsonOut {
 		emitJSON(map[string]any{"ok": res.OK(), "findings": res.Findings})
 		if !res.OK() {
