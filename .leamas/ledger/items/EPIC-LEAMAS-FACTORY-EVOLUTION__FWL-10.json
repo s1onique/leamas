@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "epic_id": "EPIC-LEAMAS-FACTORY-EVOLUTION",
+  "item_id": "FWL-10",
+  "title": "FWL evolution: multi-worktree and merge safety",
+  "summary": "Recovered from the supervisory inventory by ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01; no native record existed.",
+  "kind": "task",
+  "lifecycle": "open",
+  "acceptance": "pending",
+  "priority": "P1",
+  "evidence_quality": "none",
+  "revision": 2,
+  "acceptance_criteria": [
+    "Concurrent worktrees cannot publish conflicting canonical state",
+    "A merge of divergent canonical records is detected, not silently applied"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-04",
+      "note": "Distributed safety qualification precedes parallel writers."
+    }
+  ]
+}

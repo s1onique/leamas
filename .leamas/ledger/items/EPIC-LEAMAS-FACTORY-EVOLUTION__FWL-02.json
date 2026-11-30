@@ -5,12 +5,12 @@
   "title": "FWL evolution: self-hosting adoption in Leamas",
   "summary": "Leamas consumes its own ledger; canonical records version-controlled; runtime lock excluded.",
   "kind": "task",
-  "lifecycle": "closed",
-  "acceptance": "accepted",
+  "lifecycle": "open",
+  "acceptance": "pending",
   "priority": "P0",
   "evidence_quality": "verified",
   "owner": "act-factory-fwl-adoption",
-  "revision": 7,
+  "revision": 9,
   "acceptance_criteria": [
     "Leamas consumes its own ledger for ordinary engineering state",
     "Canonical ledger records are version-controlled and runtime artifacts are excluded",
@@ -28,15 +28,11 @@
       "quality": "verified",
       "class": "structural",
       "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
-    },
-    {
-      "evidence_id": "EV-FWL02-REUSE-BOUNDARY",
-      "quality": "verified",
-      "class": "review",
-      "criterion": "The adoption contract is reusable by an independent consumer repository"
     }
   ],
   "accepted_by": "act-factory-fwl-adoption",
   "acceptance_basis": "Adoption qualification artifact, canonical-state evidence and reuse-boundary evidence",
-  "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc"
+  "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc",
+  "correction_actor": "act-factory-fwl-adoption-amendment-01",
+  "correction_note": "The evidence artifact itself records PORTABLE_UNTIL_QUALIFIED=NOT_QUALIFIED and INDEPENDENT_CONSUMER_ADOPTION=NOT_EXECUTED. It therefore does not support the criterion it was associated with. The association is withdrawn; the evidence record and its artifact identity are conserved."
 }

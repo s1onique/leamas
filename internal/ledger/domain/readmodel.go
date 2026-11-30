@@ -166,6 +166,24 @@ func statsFor(items []WorkItem) BoardStats {
 // satisfies the prerequisite: the blocker report and the readiness
 // projection can never disagree.
 func BlockersFor(l Ledger, it WorkItem) []string {
+	return blockersFor("", l, it)
+}
+
+// BlockersForWithArtifacts returns the blocker explanations, taking the
+// CURRENT availability of the supporting artifacts into account.
+//
+// It is the same projection as BlockersFor, with ONE difference: a blocking
+// dependency whose supporting evidence artifact is unavailable is reported
+// as a blocker. The projection therefore agrees with the readiness gate.
+//
+// The repository root may be empty: with an empty root the projection is the
+// pure canonical one.
+func BlockersForWithArtifacts(repoRoot string, l Ledger, it WorkItem) []string {
+	return blockersFor(repoRoot, l, it)
+}
+
+// blockersFor is the shared implementation of the blocker projection.
+func blockersFor(repoRoot string, l Ledger, it WorkItem) []string {
 	var blockers []string
 	// The EXPLICIT blockers the source declared are conserved verbatim and
 	// reported here: a blocker the source stated is visible in the
@@ -182,7 +200,7 @@ func BlockersFor(l Ledger, it WorkItem) []string {
 			blockers = append(blockers, fmt.Sprintf("unresolved dependency %s", dep.Ref.String()))
 			continue
 		}
-		if !CurrentlyAuthorized(l, other) {
+		if !currentlyAuthorizedFor(repoRoot, l, other) {
 			blockers = append(blockers, fmt.Sprintf(
 				"dependency %s is %s", other.Scoped().String(), string(other.Acceptance)))
 		}

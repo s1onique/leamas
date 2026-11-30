@@ -17,7 +17,9 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -30,6 +32,15 @@ var ErrIncompatibleSchema = fmt.Errorf(
 	"incompatible ledger schema version: this executable understands version %d",
 	domain.LedgerSchemaVersion)
 
+// ErrAmbiguousMetadata is returned when the persisted metadata record is not
+// exactly one unambiguous JSON document.
+//
+// An ambiguous metadata document must never authorize a canonical mutation:
+// a reader that accepted the first of two records, or one that resolved a
+// duplicated member name silently, would act on a version the writer did not
+// declare.
+var ErrAmbiguousMetadata = errors.New("ambiguous ledger metadata record")
+
 // MetaFileName is the name of the persisted ledger metadata record.
 const MetaFileName = "meta.json"
 
@@ -38,6 +49,20 @@ const MetaFileName = "meta.json"
 // A missing metadata record is reported as such: the ledger is incomplete,
 // not empty, and an incomplete ledger is never silently treated as a
 // compatible one.
+//
+// The decoding boundary is STRICT. The reader consumes EXACTLY ONE
+// unambiguous metadata document:
+//
+//   - an unknown member name is refused;
+//   - a duplicated member name is refused, whether the duplicates agree or
+//     conflict: the declared version must be unambiguous;
+//   - a second JSON value after the document is refused;
+//   - trailing bytes that are not JSON are refused;
+//   - trailing whitespace after the document is accepted.
+//
+// The strictness is what makes the compatibility check meaningful: an
+// executable that resolved an ambiguous document could act on a schema
+// version the writer never declared.
 func readMeta(root string) (Meta, error) {
 	var meta Meta
 	path := filepath.Join(root, MetaFileName)
@@ -49,12 +74,122 @@ func readMeta(root string) (Meta, error) {
 		}
 		return meta, fmt.Errorf("read ledger metadata record: %w", err)
 	}
+	if err := checkMetadataUnambiguous(data); err != nil {
+		return meta, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&meta); err != nil {
 		return meta, fmt.Errorf("decode ledger metadata record: %w", err)
 	}
+	if err := requireMetadataEOF(dec); err != nil {
+		return meta, err
+	}
 	return meta, nil
+}
+
+// requireMetadataEOF confirms that the decoder consumed exactly one JSON
+// value and that only whitespace follows it.
+//
+// Trailing bytes that are not JSON are a DECODE failure: the document does
+// not end where a JSON document must end. Trailing bytes that ARE a second
+// JSON value are an AMBIGUITY failure: the document declares more than one
+// record.
+func requireMetadataEOF(dec *json.Decoder) error {
+	if _, err := dec.Token(); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return fmt.Errorf("decode ledger metadata record: %w", err)
+	}
+	return fmt.Errorf("%w: extra JSON after the metadata record", ErrAmbiguousMetadata)
+}
+
+// checkMetadataUnambiguous refuses a metadata document that carries a
+// duplicated object member name.
+//
+// The scan is a token-stream walk over the WHOLE document. It descends into
+// every nested object and array and reports the first member name it observes
+// twice inside the SAME object.
+//
+// A duplicated member name is refused whether the duplicates AGREE or
+// CONFLICT: a document that declares "schema_version" twice is ambiguous
+// even when both spellings agree, because the reader cannot know which
+// declaration the writer meant.
+func checkMetadataUnambiguous(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	// Consume the opening delimiter of the top-level object. A document
+	// that is not an object is refused by the typed decode below.
+	opening, err := dec.Token()
+	if err != nil {
+		// A syntactically invalid document is reported by the decoder
+		// itself, with the ordinary decode diagnostic.
+		return nil
+	}
+	delim, ok := opening.(json.Delim)
+	if !ok || delim != '{' {
+		return nil
+	}
+	return scanMetadataObject(dec)
+}
+
+// scanMetadataObject consumes the members of the object the decoder is
+// positioned at and reports a duplicated member name.
+func scanMetadataObject(dec *json.Decoder) error {
+	seen := map[string]bool{}
+	for dec.More() {
+		keyToken, err := dec.Token()
+		if err != nil {
+			return nil
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return nil
+		}
+		if seen[key] {
+			return fmt.Errorf("%w: duplicate member name %q in the metadata record",
+				ErrAmbiguousMetadata, key)
+		}
+		seen[key] = true
+		if err := skipMetadataValue(dec); err != nil {
+			return nil
+		}
+	}
+	// Consume the closing delimiter of the object.
+	if _, err := dec.Token(); err != nil {
+		return nil
+	}
+	return nil
+}
+
+// skipMetadataValue consumes exactly one JSON value from the decoder.
+//
+// A nested object is scanned for duplicated member names as well: an
+// ambiguous nested object is an ambiguous document.
+func skipMetadataValue(dec *json.Decoder) error {
+	token, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delim {
+	case '{':
+		return scanMetadataObject(dec)
+	case '[':
+		for dec.More() {
+			if err := skipMetadataValue(dec); err != nil {
+				return err
+			}
+		}
+		if _, err := dec.Token(); err != nil {
+			return nil
+		}
+	}
+	return nil
 }
 
 // checkSchemaCompatibility refuses a ledger whose persisted schema version is

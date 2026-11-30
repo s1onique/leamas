@@ -170,12 +170,16 @@ func runLedgerNext(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	svc := ledgerService(*root)
+	l, err := svc.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
 	}
-	ready := domain.SelectReady(l, domain.ReadyOptions{
+	// The ready-work selection qualifies the CURRENT availability of the
+	// supporting artifacts: a prerequisite whose evidence artifact is
+	// missing does not authorize its dependent obligation.
+	ready := domain.SelectReadyWithArtifacts(svc.RepoRoot(), l, domain.ReadyOptions{
 		Epic:            domain.EpicID(*epic),
 		Owner:           *owner,
 		Limit:           *limit,
@@ -202,7 +206,8 @@ func runLedgerPrime(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
-	l, err := ledgerService(*root).Load()
+	svc := ledgerService(*root)
+	l, err := svc.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		return 1
@@ -211,6 +216,7 @@ func runLedgerPrime(args []string) int {
 		Epic:      domain.EpicID(*epic),
 		MaxItems:  *maxItems,
 		MaxTokens: *maxTokens,
+		RepoRoot:  svc.RepoRoot(),
 	})
 	if *jsonOut {
 		emitJSON(map[string]any{

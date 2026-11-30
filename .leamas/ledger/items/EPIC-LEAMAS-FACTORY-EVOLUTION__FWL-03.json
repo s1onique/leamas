@@ -8,9 +8,16 @@
   "acceptance": "pending",
   "priority": "P0",
   "evidence_quality": "none",
-  "revision": 1,
+  "revision": 2,
   "acceptance_criteria": [
     "An independent consumer repository adopts the ledger contract without Leamas-specific knowledge",
     "The portability qualification is executed, not assumed"
+  ],
+  "dependencies": [
+    {
+      "kind": "blocks",
+      "ref": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A",
+      "note": "Adoption correctness precedes the cross-project portability qualification."
+    }
   ]
 }

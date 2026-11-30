@@ -18,6 +18,14 @@ type BootstrapOptions struct {
 	// silently truncated to meet it: the render reports the overflow
 	// instead of hiding it.
 	MaxTokens int
+	// RepoRoot is the artifact-resolution root.
+	//
+	// When it is set, the blocker projection qualifies the CURRENT
+	// availability of the supporting evidence artifacts: a dependency
+	// whose artifact is unavailable is reported as a blocker, exactly as
+	// the readiness gate treats it. An empty root renders the pure
+	// canonical projection.
+	RepoRoot string
 }
 
 // Bootstrap renders the minimal agent bootstrap context.
@@ -60,7 +68,7 @@ func Bootstrap(l domain.Ledger, opts BootstrapOptions) string {
 		for _, c := range it.AcceptanceCriteria {
 			fmt.Fprintf(&b, "- criterion: %s\n", c)
 		}
-		blockers := domain.BlockersFor(l, it)
+		blockers := domain.BlockersForWithArtifacts(opts.RepoRoot, l, it)
 		for _, blocker := range blockers {
 			fmt.Fprintf(&b, "- blocked: %s\n", blocker)
 		}
