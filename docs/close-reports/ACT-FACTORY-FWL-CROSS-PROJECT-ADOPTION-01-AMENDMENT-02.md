@@ -19,8 +19,14 @@ second-consumer portability and remote CI qualification stay outstanding.
 | REVIEWED_HEAD / ENTRY_HEAD | `9d4eff716dd7041fda1ae9d3a770a60cc96494cd` |
 | Subject commit (W0–W6 corrections) | `d59e3f398e291e9530b2f0363a905e02e5a637d6` |
 | Acceptance commit (W7, FWL-02 acceptance) | `fe6d769e9d50a362e40255e77666cd3ac9314d07` |
-| Final HEAD | `9a767ff38288a7859a7a5f4bb90fb55efbfd2a92` |
+| Subject commit (W0–W7 corrections) | `9a767ff38288a7859a7a5f4bb90fb55efbfd2a92` |
 | Range digest | `docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md` (DIFFSTAT) |
+
+The final HEAD is the commit that carries this report. Its identity is read
+from `git rev-parse HEAD`; it is deliberately not embedded here, because a
+committed document may not name its own future commit identity. The range
+digest follows the same rule: its `COMMITS` count excludes the refresh
+commit that carries it, as the amendment-01 digest does.
 
 No intervening commits existed between REVIEWED_HEAD and the entry worktree.
 The entry worktree was clean. Unrelated worktrees, stashes and files were
