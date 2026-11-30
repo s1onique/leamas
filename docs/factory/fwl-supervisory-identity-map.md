@@ -63,25 +63,62 @@ native identity that carries the same engineering intent, or it is recorded
 as UNMAPPED with an explicit reconciliation record. It is never silently
 dropped and never silently renumbered.
 
-| Supervisory | Native identity | Reconciliation | Rationale |
-|-------------|-----------------|---------------|-----------|
-| FWL-01 | `.../FWL-01` | DIRECT | Deterministic ledger foundation. |
-| FWL-02 | `.../FWL-06` | RECONCILED | Historical migration and interchange are the ADOPTION CONTRACT's own history surface; the native `FWL-06` carries the contract. The migration and interchange machinery itself is conserved by `internal/ledger/importer` and `internal/ledger/fwmi`, and by `docs/factory/work-ledger-migration.md` and `docs/factory/work-ledger-interchange.md`. |
-| FWL-03 | `.../FWL-03` | RECONCILED | Operational mutation safety is the native `FWL-03` CROSS-PROJECT PORTABILITY qualification: the mutation-safety question is answered by the qualified transaction semantics in `internal/ledger/store/txn*.go` and the operational-safety contract in `docs/factory/work-ledger-operational-safety.md`. The native record's title names the portability question it now carries. |
-| FWL-04 | `.../FWL-04` | DIRECT | Independent agent continuity is the native distributed coordination safety spike. |
-| FWL-05 | `.../FWL-02` | RECONCILED | Authoritative cutover is the ADOPTION ITSELF: the cutover from the ad-hoc board to the native ledger is `FWL-02`, and the parent ACT performed it. |
-| FWL-06 | `.../FWL-06` | DIRECT | Standard cross-project adoption is the minimal reusable adoption contract. |
-| FWL-06.A | `.../FWL-06A` | DIRECT | Leamas self-hosted adoption. |
-| FWL-06.B | `.../FWL-06B` | DIRECT | Independent Kurchatov adoption. |
-| FWL-06.C | `.../FWL-06C` | DIRECT | Portable adoption-contract acceptance. |
-| FWL-07 | `.../FWL-07` | DIRECT | Native ACT closure integration. |
-| FWL-08 | `.../FWL-08` | RECONCILED | Evidence and criterion ergonomics is the native OBSERVED OPERATIONAL FRICTION record: the friction is where the evidence and criterion ergonomics live. |
-| FWL-09 | `.../FWL-09` | DIRECT | Continuation context efficiency. |
-| FWL-10 | `.../FWL-10` | CREATED | Multi-worktree and merge safety had NO native record. It is recovered as a new native obligation. |
-| FWL-11 | `.../FWL-11` | CREATED | Cross-repository references had NO native record. It is recovered as a new native obligation, scope-qualified as deferred. |
-| FWL-12 | `.../FWL-12` | CREATED | MCP and human-facing interfaces had NO native record. It is recovered as a new native obligation, scope-qualified as deferred. |
-| FWL-13 | `.../FWL-13` | DIRECT | Schema evolution and compatibility is the native compatibility blockers record: the blockers ARE the schema-compatibility surface. |
-| FWL-14 | `.../FWL-14` | DIRECT | Productivity qualification. |
+| Supervisory | Native identity | Reconciliation |
+|-------------|-----------------|---------------|
+| FWL-01 | `.../FWL-01` | DIRECT |
+| FWL-02 | `.../FWL-06` | RECONCILED |
+| FWL-03 | `.../FWL-03` | RECONCILED |
+| FWL-04 | `.../FWL-04` | DIRECT |
+| FWL-05 | `.../FWL-02` | RECONCILED |
+| FWL-06 | `.../FWL-06` | DIRECT |
+| FWL-06.A | `.../FWL-06A` | DIRECT |
+| FWL-06.B | `.../FWL-06B` | DIRECT |
+| FWL-06.C | `.../FWL-06C` | DIRECT |
+| FWL-07 | `.../FWL-07` | DIRECT |
+| FWL-08 | `.../FWL-08` | RECONCILED |
+| FWL-09 | `.../FWL-09` | DIRECT |
+| FWL-10 | `.../FWL-10` | CREATED |
+| FWL-11 | `.../FWL-11` | CREATED |
+| FWL-12 | `.../FWL-12` | CREATED |
+| FWL-13 | `.../FWL-13` | DIRECT |
+| FWL-14 | `.../FWL-14` | DIRECT |
+
+### Rationale per reconciled and created mapping
+
+- **FWL-01 → FWL-01** — deterministic ledger foundation.
+- **FWL-02 → FWL-06** — historical migration and interchange are the
+  ADOPTION CONTRACT's own history surface. The machinery is conserved by
+  `internal/ledger/importer` and `internal/ledger/fwmi`, and by the
+  migration and interchange documents.
+- **FWL-03 → FWL-03** — operational mutation safety is answered by the
+  qualified transaction semantics in `internal/ledger/store/txn*.go` and
+  by `docs/factory/work-ledger-operational-safety.md`. The native record's
+  title names the portability question it now carries.
+- **FWL-04 → FWL-04** — independent agent continuity is the native
+  distributed coordination safety spike.
+- **FWL-05 → FWL-02** — the authoritative cutover is the ADOPTION ITSELF.
+  The cutover from the ad-hoc board to the native ledger is `FWL-02`, and
+  the parent ACT performed it.
+- **FWL-06 → FWL-06** — standard cross-project adoption is the minimal
+  reusable adoption contract.
+- **FWL-06.A → FWL-06A** — Leamas self-hosted adoption.
+- **FWL-06.B → FWL-06B** — independent Kurchatov adoption.
+- **FWL-06.C → FWL-06C** — portable adoption-contract acceptance.
+- **FWL-07 → FWL-07** — native ACT closure integration.
+- **FWL-08 → FWL-08** — evidence and criterion ergonomics live in the
+  OBSERVED OPERATIONAL FRICTION record.
+- **FWL-09 → FWL-09** — continuation context efficiency.
+- **FWL-10 → FWL-10** — multi-worktree and merge safety had NO native
+  record. It is recovered as a new native obligation.
+- **FWL-11 → FWL-11** — cross-repository references had NO native record.
+  It is recovered as a new native obligation, scope-qualified as deferred.
+- **FWL-12 → FWL-12** — MCP and human-facing interfaces had NO native
+  record. It is recovered as a new native obligation, scope-qualified as
+  deferred.
+- **FWL-13 → FWL-13** — schema evolution and compatibility is the native
+  compatibility blockers record: the blockers ARE the schema-compatibility
+  surface.
+- **FWL-14 → FWL-14** — productivity qualification.
 
 ## 4. Why the suffix does not decide
 
