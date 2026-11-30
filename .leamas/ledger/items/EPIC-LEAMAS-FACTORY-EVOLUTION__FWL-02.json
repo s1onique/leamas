@@ -5,12 +5,12 @@
   "title": "FWL evolution: self-hosting adoption in Leamas",
   "summary": "Leamas consumes its own ledger; canonical records version-controlled; runtime lock excluded.",
   "kind": "task",
-  "lifecycle": "open",
-  "acceptance": "pending",
+  "lifecycle": "closed",
+  "acceptance": "accepted",
   "priority": "P0",
   "evidence_quality": "none",
   "owner": "act-factory-fwl-adoption",
-  "revision": 30,
+  "revision": 31,
   "acceptance_criteria": [
     "Leamas consumes its own ledger for ordinary engineering state",
     "Canonical ledger records are version-controlled and runtime artifacts are excluded"
@@ -29,9 +29,9 @@
       "criterion": "Leamas consumes its own ledger for ordinary engineering state"
     }
   ],
-  "accepted_by": "act-factory-fwl-adoption",
-  "acceptance_basis": "Adoption qualification artifact, canonical-state evidence and reuse-boundary evidence",
-  "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc",
+  "accepted_by": "act-factory-fwl-adoption-amendment-02",
+  "acceptance_basis": "Local adoption correctness (L): Leamas consumes its own ledger for ordinary engineering state, and the canonical ledger records are version-controlled with runtime artifacts excluded. The independent-consumer reusability criterion was corrected out of this obligation into FWL-03 and FWL-06C, so the remaining local criteria are covered by admissible, artifact-verified evidence (EV-FWL02-CANONICAL-STATE-DURABLE, EV-FWL06A-ADOPTION-QUALIFICATION-BOUND-V2).",
+  "acceptance_source_head": "d59e3f398e291e9530b2f0363a905e02e5a637d6",
   "correction_actor": "act-factory-fwl-adoption-amendment-02",
   "correction_note": "The independent-consumer reusability criterion is a PORTABILITY obligation (K/P), not a LOCAL one (L). It moves to FWL-03 and FWL-06C. Removing it dissolves the semantic deadlock. Acceptance and evidence are kept."
 }

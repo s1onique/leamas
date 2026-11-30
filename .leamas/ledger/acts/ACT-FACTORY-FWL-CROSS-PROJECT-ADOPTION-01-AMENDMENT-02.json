@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "act_id": "ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02",
+  "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A",
+  "item_ids": [
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06B",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-03",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06C",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-16",
+    "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-06A"
+  ],
+  "title": "FWL cross-project adoption: local authority convergence and controlled pilot eligibility",
+  "verdict": "closed",
+  "revision": 1,
+  "terminal_disposition": "LOCAL_ADOPTION_AUTHORITY_QUALIFIED",
+  "retained_obligation": "pending",
+  "note": "Local adoption correctness (FWL-02) is legitimately accepted through the native acceptance operation on admissible, artifact-verified evidence. The controlled Kurchatov pilot (FWL-06B) is eligible. Independent-agent continuation (FWL-06A) remains NOT_EXECUTED and outstanding; portability acceptance (FWL-03, FWL-06C) and the second consumer (FWL-16) remain pending. No unfinished engineering obligation was promoted."
+}
