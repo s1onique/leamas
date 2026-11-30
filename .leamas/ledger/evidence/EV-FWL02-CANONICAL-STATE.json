@@ -7,9 +7,9 @@
   "sha256": "4a337baed96c6b9d81b8c601339f80431d4686feac026ebcfa5e328224b90565",
   "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
   "quality": "verified",
-  "revision": 1,
+  "revision": 2,
   "class": "structural",
-  "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded",
   "byte_size": 3438,
-  "verified": true
+  "verified": true,
+  "withdrawn_criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
 }

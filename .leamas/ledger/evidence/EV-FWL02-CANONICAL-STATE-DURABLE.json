@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "evidence_id": "EV-FWL02-CANONICAL-STATE-DURABLE",
+  "kind": "file",
+  "title": "Canonical ledger state and runtime exclusion evidence (durable replacement)",
+  "relative_path": "docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-01/canonical-state-and-runtime-exclusion.md",
+  "sha256": "a916e35fd0e44caa14b0f2920e14f12d3e83dbfa34cfc5dd4306b276e77fcde8",
+  "item_id": "EPIC-LEAMAS-FACTORY-EVOLUTION/FWL-02",
+  "quality": "verified",
+  "revision": 1,
+  "class": "structural",
+  "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded",
+  "byte_size": 3485,
+  "source_head": "607c782f89804346b31a5de67041da392058cbe4",
+  "verified": true
+}

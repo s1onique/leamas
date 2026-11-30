@@ -10,7 +10,7 @@
   "priority": "P0",
   "evidence_quality": "verified",
   "owner": "act-factory-fwl-adoption",
-  "revision": 9,
+  "revision": 12,
   "acceptance_criteria": [
     "Leamas consumes its own ledger for ordinary engineering state",
     "Canonical ledger records are version-controlled and runtime artifacts are excluded",
@@ -18,13 +18,7 @@
   ],
   "evidence": [
     {
-      "evidence_id": "EV-FWL06A-ADOPTION-QUALIFICATION",
-      "quality": "verified",
-      "class": "live_qualification",
-      "criterion": "Leamas consumes its own ledger for ordinary engineering state"
-    },
-    {
-      "evidence_id": "EV-FWL02-CANONICAL-STATE",
+      "evidence_id": "EV-FWL02-CANONICAL-STATE-DURABLE",
       "quality": "verified",
       "class": "structural",
       "criterion": "Canonical ledger records are version-controlled and runtime artifacts are excluded"
@@ -34,5 +28,5 @@
   "acceptance_basis": "Adoption qualification artifact, canonical-state evidence and reuse-boundary evidence",
   "acceptance_source_head": "b0a2a42a9645405eee99d3775308491ac82f4ebc",
   "correction_actor": "act-factory-fwl-adoption-amendment-01",
-  "correction_note": "The evidence artifact itself records PORTABLE_UNTIL_QUALIFIED=NOT_QUALIFIED and INDEPENDENT_CONSUMER_ADOPTION=NOT_EXECUTED. It therefore does not support the criterion it was associated with. The association is withdrawn; the evidence record and its artifact identity are conserved."
+  "correction_note": "The artifact lives under build/, which the repository ignores: it exists only in the development checkout and is absent from every fresh clone. Its source_head names the pre-adoption entry revision b0a2a42a9645405eee99d3775308491ac82f4ebc rather than the revision the qualification actually executed against. The evidence record and its artifact identity are conserved."
 }
