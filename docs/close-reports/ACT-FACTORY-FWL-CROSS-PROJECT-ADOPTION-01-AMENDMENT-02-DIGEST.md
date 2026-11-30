@@ -7,12 +7,13 @@ it carries no patch bodies and no file contents.
 ```text
 RANGE=9d4eff716dd7041fda1ae9d3a770a60cc96494cd..HEAD
 ENTRY_HEAD=9d4eff716dd7041fda1ae9d3a770a60cc96494cd
-COMMITS=5
+COMMITS=6
 ```
 
 ## Commits
 
 ```text
+9a767ff38288a7859a7a5f4bb90fb55efbfd2a92 docs(ledger): describe the two-leg K-eligibility witness and refresh the range digest
 b6c341ef2bfa03359ebaa44fbe4c11844743d13a fix(ledger): keep the K-eligibility witness meaningful after L is accepted
 d37b8ec2c61ed48403e95051e136adf0a5da8b6f docs(ledger): refresh the amendment-02 range digest for the final committed range
 167a579eaa6f63483a48a1b485a5105f0f26bc99 fix(ledger): let a recorded ACT disposition be corrected natively
@@ -89,8 +90,8 @@ A	internal/ledger/store/meta_alias_test.go
  cmd/leamas/ledger_write2.go                        |  28 +-
  ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-01-DIGEST.md |   4 +
  .../adoption-qualification.md                      |  38 ++-
- ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md | 116 +++++++
- ...Y-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02.md | 295 +++++++++++++++++
+ ...ROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md | 118 +++++++
+ ...Y-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02.md | 303 +++++++++++++++++
  .../ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01.md   | 362 ++-------------------
  docs/factory/fwl-dependency-reconciliation.md      | 126 +++++--
  docs/factory/fwl-supervisory-identity-map.md       | 163 +++++-----
@@ -114,5 +115,5 @@ A	internal/ledger/store/meta_alias_test.go
  internal/ledger/service/service.go                 | 119 +------
  internal/ledger/store/meta.go                      |  72 ++++
  internal/ledger/store/meta_alias_test.go           | 171 ++++++++++
- 43 files changed, 3040 insertions(+), 860 deletions(-)
+ 43 files changed, 3050 insertions(+), 860 deletions(-)
 ```

@@ -18,7 +18,8 @@ second-consumer portability and remote CI qualification stay outstanding.
 |----------|-------|
 | REVIEWED_HEAD / ENTRY_HEAD | `9d4eff716dd7041fda1ae9d3a770a60cc96494cd` |
 | Subject commit (W0–W6 corrections) | `d59e3f398e291e9530b2f0363a905e02e5a637d6` |
-| Acceptance commit (W7, FWL-02 acceptance) | see `git log -1` |
+| Acceptance commit (W7, FWL-02 acceptance) | `fe6d769e9d50a362e40255e77666cd3ac9314d07` |
+| Final HEAD | `9a767ff38288a7859a7a5f4bb90fb55efbfd2a92` |
 | Range digest | `docs/close-reports/ACT-FACTORY-FWL-CROSS-PROJECT-ADOPTION-01-AMENDMENT-02-DIGEST.md` (DIFFSTAT) |
 
 No intervening commits existed between REVIEWED_HEAD and the entry worktree.
@@ -244,17 +245,28 @@ LLM-friendliness gate was weakened and no allowlist or bypass was added.
 
 ### Failure-set comparison
 
-The full-suite failure sets were compared against the entry baseline.
+The full-suite failure sets were compared against the entry baseline, both
+run in short mode over the same package set.
 
-- **44 test identities** fail at BOTH the entry head and the corrected head
-  (the pre-existing closure/execution failures this ACT must not repair).
-- 5 identities failed only in the corrected head and 4 only at the entry head.
-  Every one of them **passes in isolation** and each targets a package this
-  ACT never modified (`internal/factory/closure`, `internal/factory/digest`,
-  `internal/factory/doctrinecompiler`, `cmd/leamas` general). Re-running the
-  corrected tree moved the failure to a *different* test, which establishes
-  them as load-sensitive flakes rather than attributable regressions.
+- **46 test identities** fail at the entry head; **52** at the corrected head.
+- 12 identities failed only at the corrected head and 5 only at the entry
+  head. Every one of the 12 **passes in isolation** at the corrected head,
+  and each targets a package this ACT never modified
+  (`internal/execution`, `internal/factory/closure`, `internal/factory/digest`,
+  `internal/factory/closure/evidence`, `cmd/leamas` general).
+- The observed failure messages are sandbox artifacts, not code failures:
+  `no such file or directory` under
+  `/private/var/folders/.../clinemm-sandbox-temp-*` — the harness removes the
+  temporary directory underneath a running test. The same artifact appears in
+  the entry run.
+- Symmetrically, the 5 identities that failed only at the entry head fail or
+  pass identically in isolation at the entry head
+  (`TestProductionMutationMatrix` fails at entry in isolation after 119s).
+- Every `internal/ledger/...` package passes in isolation at the corrected
+  head, and the same packages are listed as failing in the entry run.
 
+The full-suite runs are therefore load-sensitive in this environment and are
+not a reliable attribution signal on their own; the isolation runs are.
 **No attributable qualification regression.**
 
 ## 12. Remaining blockers
